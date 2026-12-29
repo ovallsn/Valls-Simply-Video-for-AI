@@ -1,0 +1,1 @@
+"""Valls Simplify Video AI."""
