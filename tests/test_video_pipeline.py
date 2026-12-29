@@ -33,7 +33,15 @@ class VideoLinkTest(unittest.TestCase):
         for value in ("https://www.instagram.com/reel/Example123/?igsh=abc",
                       "https://instagram.com/p/Example123/", "https://www.instagram.com/share/reel/ABC123/"):
             self.assertEqual(video_link(value).platform, "Instagram")
-        for value in ("https://tiktok.com.evil.example/@demo/video/123", "https://vm.tiktok.com/",
+        for value in ("https://www.facebook.com/share/r/Example123/", "https://facebook.com/reel/12345",
+                      "https://m.facebook.com/watch/?v=123&ref=share", "https://fb.watch/Example123/",
+                      "https://www.facebook.com/example/videos/123/"):
+            self.assertEqual(video_link(value).platform, "Facebook")
+        self.assertEqual(video_link("https://www.facebook.com/share/r/Example123/?mibextid=abc#video").url,
+                         "https://www.facebook.com/share/r/Example123/")
+        for value in ("https://facebook.com.evil.example/reel/123", "https://facebook.com/profile.php?id=123",
+                      "https://www.facebook.com/share/r/", "https://facebook.com/watch/?v=bad",
+                      "https://tiktok.com.evil.example/@demo/video/123", "https://vm.tiktok.com/",
                       "file:///tmp/video.mp4", "https://user@vm.tiktok.com/Example123/",
                       "https://www.youtube.com/playlist?list=123", "https://www.instagram.com/example/"):
             with self.assertRaises(AnalysisError):

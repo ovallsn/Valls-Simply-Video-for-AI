@@ -64,9 +64,9 @@ Seleccionar archivo|Choose file|Choisir un fichier
 Importar desde una URL|Import from a URL|Importer depuis une URL
 Pega el enlace de un vídeo…|Paste a video link…|Collez un lien vidéo…
 Importar|Import|Importer
-Enlace de TikTok, YouTube o Instagram|TikTok, YouTube or Instagram link|Lien TikTok, YouTube ou Instagram
-Pega un enlace de TikTok, YouTube, Shorts o Instagram Reels para guardar el MP4 y preparar la referencia.|Paste a TikTok, YouTube or Instagram link to download the MP4 and prepare your reference.|Collez un lien TikTok, YouTube ou Instagram pour télécharger le MP4 et préparer votre dossier.
-TikTok, YouTube e Instagram · Descarga MP4|TikTok, YouTube and Instagram · MP4 download|TikTok, YouTube et Instagram · Téléchargement MP4
+Enlace de TikTok, YouTube, Instagram o Facebook|TikTok, YouTube, Instagram or Facebook link|Lien TikTok, YouTube, Instagram ou Facebook
+Pega un enlace de TikTok, YouTube, Instagram o Facebook para guardar el MP4 y preparar la referencia.|Paste a TikTok, YouTube, Instagram or Facebook link to download the MP4 and prepare your reference.|Collez un lien TikTok, YouTube, Instagram ou Facebook pour télécharger le MP4 et préparer votre dossier.
+TikTok, YouTube, Instagram y Facebook · Descarga MP4|TikTok, YouTube, Instagram and Facebook · MP4 download|TikTok, YouTube, Instagram et Facebook · Téléchargement MP4
 Editar ajustes|Edit settings|Modifier les réglages
 Método de extracción|Extraction method|Méthode d’extraction
 Modo de extracción|Extraction mode|Mode d’extraction
@@ -243,7 +243,7 @@ Windows denegó el acceso. Revisa el archivo y los permisos de la carpeta de sal
 Espacio insuficiente. Selecciona una unidad con más espacio libre.|Not enough space. Choose a drive with more space.|Espace insuffisant. Choisissez un disque avec plus d’espace libre.
 Espacio insuficiente en la unidad de salida.|Not enough space on the output drive.|Espace insuffisant sur le disque de sortie.
 Espacio insuficiente en la carpeta de salida. Libera espacio o elige otra unidad.|Free up space or choose another output drive.|Libérez de l’espace ou choisissez un autre disque.
-Introduce el enlace HTTPS de un vídeo de TikTok, YouTube o Instagram.|Enter an HTTPS video link from TikTok, YouTube or Instagram.|Saisissez un lien vidéo HTTPS de TikTok, YouTube ou Instagram.
+Introduce el enlace HTTPS de un vídeo de TikTok, YouTube, Instagram o Facebook.|Enter an HTTPS video link from TikTok, YouTube, Instagram or Facebook.|Saisissez un lien vidéo HTTPS de TikTok, YouTube, Instagram ou Facebook.
 Falta el motor de descarga. Reinstala la aplicación.|Download tool missing. Reinstall the app.|Outil de téléchargement manquant. Réinstallez l’application.
 Falta el motor de JavaScript necesario para YouTube. Reinstala la aplicación.|JavaScript runtime missing for YouTube. Reinstall the app.|Moteur JavaScript manquant pour YouTube. Réinstallez l’application.
 Conectando con {}…|Connecting to {}…|Connexion à {}…

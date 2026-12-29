@@ -767,8 +767,8 @@ class Window(QMainWindow):
         self.video_url = QLineEdit()
         self.previous_url_text = ""
         self.video_url.setPlaceholderText("Pega el enlace de un vídeo…")
-        self.video_url.setAccessibleName("Enlace de TikTok, YouTube o Instagram")
-        self.video_url.setToolTip("Pega un enlace de TikTok, YouTube, Shorts o Instagram Reels para guardar el MP4 y preparar la referencia.")
+        self.video_url.setAccessibleName("Enlace de TikTok, YouTube, Instagram o Facebook")
+        self.video_url.setToolTip("Pega un enlace de TikTok, YouTube, Instagram o Facebook para guardar el MP4 y preparar la referencia.")
         self.video_url.setClearButtonEnabled(True)
         self.video_url.textEdited.connect(self.url_edited)
         self.video_url.returnPressed.connect(self.load_url)
@@ -1322,7 +1322,7 @@ class Window(QMainWindow):
         automatic = self.auto_analyze.isChecked() and not self.detailed_output()
         if not self.video:
             hint = "Elige el objetivo antes de pegar el enlace. La descarga empieza al pegarlo." if automatic else "La descarga empieza al pegar el enlace."
-            self.video_detail.setText("TikTok, YouTube, Instagram · " + self.t(hint))
+            self.video_detail.setText("TikTok, YouTube, Instagram, Facebook · " + self.t(hint))
         if not self.video:
             goal = "Elige qué quieres que haga la IA con el vídeo. Puedes editar el texto."
         elif automatic and not self.draft:

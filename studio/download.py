@@ -19,7 +19,7 @@ class VideoLink:
 
 
 def video_link(value: str) -> VideoLink:
-    error = "Introduce el enlace HTTPS de un vídeo de TikTok, YouTube o Instagram."
+    error = "Introduce el enlace HTTPS de un vídeo de TikTok, YouTube, Instagram o Facebook."
     try:
         url = urlsplit(value.strip())
         host = url.hostname
@@ -53,6 +53,15 @@ def video_link(value: str) -> VideoLink:
         r"/(?:(?:reel|reels|p|tv)/[A-Za-z0-9_-]+|share/(?:reel/|p/)?[A-Za-z0-9_-]+)/?", url.path,
     ):
         return VideoLink("Instagram", url._replace(query="", fragment="").geturl())
+    if host in {"facebook.com", "www.facebook.com", "m.facebook.com", "web.facebook.com"}:
+        if re.fullmatch(r"/(?:reels?/[0-9]+|share/[rv]/[A-Za-z0-9_-]+|(?:[A-Za-z0-9.]+/)?videos/[0-9]+)/?", url.path):
+            return VideoLink("Facebook", url._replace(query="", fragment="").geturl())
+        if url.path in {"/watch", "/watch/", "/video.php"}:
+            video_id = parse_qs(url.query).get("v", [""])[0]
+            if re.fullmatch(r"[0-9]+", video_id):
+                return VideoLink("Facebook", f"https://www.facebook.com/watch/?v={video_id}")
+    if host == "fb.watch" and re.fullmatch(r"/[A-Za-z0-9_-]+/?", url.path):
+        return VideoLink("Facebook", url._replace(query="", fragment="").geturl())
     raise AnalysisError(error)
 
 
