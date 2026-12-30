@@ -1,9 +1,7 @@
-# Valls Simply Video for AI 0.31.2
+# Valls Simply Video for AI 0.31.3
 
-This release fixes an update failure that could leave the application executable missing. If you have 0.31.0 or 0.31.1, use **VallsSimplifyVideoAI-0.31.2-Setup-x64.exe** once to repair the updater. The installer is unsigned and supports 64-bit Windows 10 and 11.
+The four sampling buttons in **Settings** now have a continuous border on every side. Quick, Web design, Fixed interval and All frames keep the same dimensions when hovered, focused or selected. A blue outline marks the active mode.
 
-- When a new version is available, the app offers **Update now** and **Later** at startup. The dialog shows the download size and explains that the app will restart.
-- The updater waits for the running process to exit and checks the new executable before replacing the current one. It keeps a separate recovery copy until the update succeeds.
-- The video preview, timeline and simplified prompts introduced in 0.31.1 are included.
+If you have 0.31.2, open the app and choose **Update now**. For a first installation or to repair the updater in 0.31.0 or 0.31.1, use **VallsSimplifyVideoAI-0.31.3-Setup-x64.exe**. The installer is unsigned and supports 64-bit Windows 10 and 11.
 
 The update ZIP is for the in-app updater. SHA256SUMS.txt lists checksums. FFmpeg-fuentes.zip contains the FFmpeg sources and build recipe.

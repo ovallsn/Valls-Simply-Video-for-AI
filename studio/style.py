@@ -30,13 +30,14 @@ QPushButton#info:hover, QPushButton#info:focus { background: #333b42; border-col
 QLabel#readout { font-family: Consolas; font-size: 17px; color: #9bd7ff; }
 QPushButton#mode {
   text-align: left; padding: 8px 14px; min-height: 26px; font-size: 15px;
-  background: transparent; border-color: #333b42; border-left: 3px solid transparent;
+  background: #1d2329; border: 1px solid #49545f; border-radius: 6px;
 }
-QPushButton#mode:hover { background: #282a30; border-color: #777980; }
+QPushButton#mode:hover { background: #272f37; border-color: #8293a3; }
 QPushButton#mode:checked {
-  color: #c1e6ff; background: #203346; border-color: #45789d; border-left-color: #9bd7ff;
+  color: #d3efff; background: #20394c; border-color: #9bd7ff;
 }
-QPushButton#mode:focus { border-color: #9bd7ff; }
+QPushButton#mode:checked:hover { background: #294861; }
+QPushButton#mode:focus { border-color: #e7f2fa; }
 QPushButton#mode:disabled { background: #202126; color: #8d8d94; border-color: #34353a; }
 QSlider::groove:horizontal { height: 5px; background: #3d3f46; border-radius: 2px; }
 QSlider::sub-page:horizontal { background: #9bd7ff; border-radius: 2px; }
