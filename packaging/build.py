@@ -216,7 +216,24 @@ def inventory(folder: Path) -> dict[str, int]:
     return files
 
 
+def reuse_python_library(folder: Path):
+    # PyInstaller can reorder identical entries, changing the update fingerprint.
+    name = "_internal/base_library.zip"
+    previous = ROOT / "dist" / "current" / APP / name
+    candidate = folder / name
+    if not previous.is_file() or not candidate.is_file():
+        return
+    with ZipFile(previous) as old, ZipFile(candidate) as new:
+        names = new.namelist()
+        if len(set(names)) != len(names) or sorted(names) != sorted(old.namelist()):
+            return
+        if any(old.read(entry) != new.read(entry) for entry in names):
+            return
+    shutil.copyfile(previous, candidate)
+
+
 def write_manifest(folder: Path):
+    reuse_python_library(folder)
     files = inventory(folder)
     runtime = hashlib.sha256()
     for name in sorted(files):
