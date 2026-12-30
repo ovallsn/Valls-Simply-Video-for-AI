@@ -499,6 +499,7 @@ class Window(QMainWindow):
         self.poster_job = None
         self.update_check = None
         self.pending_update = None
+        self.prompted_version = None
         self.closing = False
         self.allow_close = False
         self.output = Path(self.settings.value("output", str(Path.home() / "Videos"), str))
@@ -2440,7 +2441,9 @@ class Window(QMainWindow):
             self.pending_update = job.result
             self.update_notice.setText(self.t("Actualizar a {}").format(job.result.version))
             self.update_notice.show()
-            if manual:
+            if manual or (not self.job and not self.draft and not self.zip_job
+                          and self.prompted_version != job.result.version):
+                self.prompted_version = job.result.version
                 self.offer_update()
         elif manual:
             self.status("Ya tienes la última versión.", "success")
@@ -2452,9 +2455,18 @@ class Window(QMainWindow):
         if self.draft and not self.exported:
             self.status("Guarda el análisis antes de actualizar.", "warning")
             return
-        message = self.t("¿Descargar la versión {} ({} MB) de GitHub? La aplicación se reiniciará tras verificarla.")
-        message = message.format(update.version, f"{update.size / 1e6:.1f}")
-        if QMessageBox.question(self, self.t("Actualizar"), message) == QMessageBox.StandardButton.Yes:
+        message = self.t("Descarga de GitHub de {} MB. La aplicación se reiniciará al terminar.")
+        message = message.format(f"{update.size / 1e6:.1f}")
+        prompt = QMessageBox(self)
+        prompt.setWindowTitle(self.t("Actualización disponible"))
+        prompt.setText(self.t("Versión {} disponible").format(update.version))
+        prompt.setInformativeText(message)
+        accept = prompt.addButton(self.t("Actualizar ahora"), QMessageBox.ButtonRole.AcceptRole)
+        later = prompt.addButton(self.t("Más tarde"), QMessageBox.ButtonRole.RejectRole)
+        prompt.setDefaultButton(later)
+        prompt.setEscapeButton(later)
+        prompt.exec()
+        if prompt.clickedButton() is accept and not self.closing:
             self.start(lambda runner, progress: updates.stage(update, runner, progress),
                        self.install_update, "Descargando actualización…")
 

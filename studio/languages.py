@@ -18,6 +18,11 @@ Mueve el cursor para ver el vídeo. Haz clic para fijar el instante.|Hover to pr
 Buscar actualizaciones|Check for updates|Rechercher des mises à jour
 Buscando actualizaciones…|Checking for updates…|Recherche de mises à jour…
 Actualizar|Update|Mettre à jour
+Actualización disponible|Update available|Mise à jour disponible
+Versión {} disponible|Version {} is available|La version {} est disponible
+Actualizar ahora|Update now|Mettre à jour
+Más tarde|Later|Plus tard
+Descarga de GitHub de {} MB. La aplicación se reiniciará al terminar.|Download {} MB from GitHub. The app will restart when the update is complete.|Téléchargement de {} Mo depuis GitHub. L’application redémarrera ensuite.
 Actualizar a {}|Update to {}|Passer à la version {}
 Ya tienes la última versión.|You have the latest version.|Vous avez la dernière version.
 No se pudo consultar GitHub. Inténtalo más tarde.|Could not reach GitHub. Try again later.|GitHub est inaccessible. Réessayez plus tard.

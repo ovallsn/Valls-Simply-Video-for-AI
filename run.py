@@ -8,7 +8,7 @@ if __name__ == "__main__":
         except Exception as error:
             raise SystemExit(1) from error
         raise SystemExit(0)
-    if sys.argv[1:2] == ["--apply-update"] and len(sys.argv) == 4:
+    if sys.argv[1:2] == ["--apply-update"] and len(sys.argv) == 5:
         from studio.updates import apply
         apply(*sys.argv[2:])
         raise SystemExit(0)

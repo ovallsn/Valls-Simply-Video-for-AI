@@ -8,7 +8,6 @@ import re
 import shutil
 import subprocess
 import tempfile
-import time
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.request import Request, urlopen
@@ -21,7 +20,7 @@ LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
 APP = "VallsSimplifyVideoAI"
 EXE = APP + ".exe"
 MANIFEST = ".build-files.json"
-VERSION = "0.31.1"
+VERSION = "0.31.2"
 
 
 @dataclass(frozen=True)
@@ -108,12 +107,32 @@ def launch(update: Update):
         worker.unlink()
     shutil.copyfile(root / EXE, worker)
     try:
-        subprocess.Popen([str(worker), "--apply-update", update.version, update.digest],
+        subprocess.Popen([str(worker), "--apply-update", update.version, update.digest, str(os.getpid())],
                          cwd=root, creationflags=subprocess.CREATE_NO_WINDOW,
                          env={**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"})
     except OSError:
         worker.unlink(missing_ok=True)
         raise
+
+
+def wait_for_exit(pid: int):
+    import ctypes
+    from ctypes import wintypes
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.OpenProcess.restype = wintypes.HANDLE
+    kernel.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    handle = kernel.OpenProcess(0x00100000, False, pid)
+    if not handle:
+        if ctypes.get_last_error() == 87:
+            return
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        if kernel.WaitForSingleObject(handle, 30000) != 0:
+            raise TimeoutError("The application did not close in time.")
+    finally:
+        kernel.CloseHandle(handle)
 
 
 def replace_files(root: Path, version: str, checksum: str):
@@ -135,33 +154,40 @@ def replace_files(root: Path, version: str, checksum: str):
         if (manifest["version"] != version or version_key(version) <= version_key(VERSION)
                 or manifest["runtime"] != current["runtime"]):
             raise ValueError("Incompatible update")
-        previous = stage / "previous.exe"
-        deadline = time.monotonic() + 15
-        while True:
-            try:
-                (root / EXE).rename(previous)
-                break
-            except PermissionError:
-                if time.monotonic() >= deadline:
-                    raise
-                time.sleep(.2)
+        executable = root / EXE
+        backup = root / ".previous.exe"
+        if backup.exists():
+            raise FileExistsError("A previous update needs recovery.")
+        candidate = root / ".candidate.exe"
+        (stage / EXE).rename(candidate)
         try:
-            (stage / EXE).rename(root / EXE)
-            subprocess.run([str(root / EXE), "--check-install", version], cwd=root, check=True, timeout=45)
-            os.replace(stage / MANIFEST, root / MANIFEST)
-        except Exception:
-            os.replace(previous, root / EXE)
-            raise
+            subprocess.run([str(candidate), "--check-install", version], cwd=root, check=True, timeout=45,
+                           env={**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"})
+            shutil.copyfile(executable, backup)
+            try:
+                os.replace(candidate, executable)
+                os.replace(stage / MANIFEST, root / MANIFEST)
+            except Exception:
+                os.replace(backup, executable)
+                raise
+            backup.unlink(missing_ok=True)
+        finally:
+            candidate.unlink(missing_ok=True)
 
 
-def apply(version: str, checksum: str):
+def apply(version: str, checksum: str, parent: str):
     root = install_dir()
+    executable = root / EXE
     try:
+        wait_for_exit(int(parent))
         replace_files(root, version, checksum)
-    except Exception:
+    except Exception as error:
         import ctypes
-        ctypes.windll.user32.MessageBoxW(None, "Update failed. Please try again.", APP, 0x10)
+        ctypes.windll.user32.MessageBoxW(None, f"Update failed. {error}", APP, 0x10)
     finally:
         (root / ".update.zip").unlink(missing_ok=True)
-        subprocess.Popen([str(root / EXE)], cwd=root,
-                         env={**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"})
+        if not executable.exists() and (root / ".previous.exe").is_file():
+            (root / ".previous.exe").rename(executable)
+        if executable.is_file():
+            subprocess.Popen([str(executable)], cwd=root,
+                             env={**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"})

@@ -2,6 +2,7 @@ import hashlib
 import io
 import json
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -37,6 +38,13 @@ class UpdatesTest(unittest.TestCase):
                     updates.stage(update, Runner(), lambda *_: None)
             self.assertFalse(list(root.iterdir()))
 
+    def test_wait_for_real_parent_process(self):
+        if sys.platform != "win32":
+            self.skipTest("Windows process handles")
+        with subprocess.Popen([sys.executable, "-c", "import time; time.sleep(.2)"]) as parent:
+            updates.wait_for_exit(parent.pid)
+            self.assertEqual(parent.poll(), 0)
+
     def test_rollback_and_success(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -56,6 +64,18 @@ class UpdatesTest(unittest.TestCase):
                 self.assertEqual(exe.read_bytes(), b"old")
                 self.assertEqual(json.loads(manifest.read_text())["version"], "0.31.0")
                 verify.side_effect = None
+                original_replace = updates.os.replace
+
+                def fail_manifest(src, dest):
+                    if dest == manifest:
+                        raise PermissionError("locked manifest")
+                    original_replace(src, dest)
+
+                with patch.object(updates.os, "replace", side_effect=fail_manifest):
+                    with self.assertRaises(PermissionError):
+                        updates.replace_files(root, "0.32.0", digest)
+                self.assertEqual(exe.read_bytes(), b"old")
+                self.assertFalse((root / ".previous.exe").exists())
                 updates.replace_files(root, "0.32.0", digest)
                 self.assertEqual(exe.read_bytes(), b"new")
                 self.assertEqual(json.loads(manifest.read_text())["version"], "0.32.0")

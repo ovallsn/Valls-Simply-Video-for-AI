@@ -45,7 +45,7 @@ The visual model can misinterpret a change or misread a label. Treat its output 
 
 ## Updates and privacy
 
-The packaged app checks the latest stable release on GitHub at startup and every four hours. Offline analysis works even when the check fails. Use **Settings → Check for updates** to check manually. Save your work before confirming an update. A compatible package replaces only the executable and its manifest. If the runtime changes, the installed edition can download a full installer in the background.
+The packaged app checks the latest stable release on GitHub at startup and every four hours. When a new version is available, select **Update now** or **Later**. Choosing Later leaves the update button in the toolbar. Offline analysis works even when the check fails. Use **Settings → Check for updates** to check manually. Save your work before confirming an update. A compatible package replaces only the executable and its manifest. If the runtime changes, the installed edition can download a full installer in the background.
 
 The app sends no video, audio or extracted text to GitHub. An external link is requested only when you import it. The optional model download uses Hugging Face.
 
