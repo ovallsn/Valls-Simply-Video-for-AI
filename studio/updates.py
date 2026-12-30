@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -21,7 +22,7 @@ LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
 APP = "VallsSimplifyVideoAI"
 EXE = APP + ".exe"
 MANIFEST = ".build-files.json"
-VERSION = "0.31.5"
+VERSION = "0.31.6"
 
 
 @dataclass(frozen=True)
@@ -72,14 +73,21 @@ def download(update: Update, path: Path, runner, progress):
     received = 0
     checksum = hashlib.sha256()
     with urlopen(update.url, timeout=20) as response, path.open("xb") as file:
-        while chunk := response.read(1024 * 1024):
+        started = time.monotonic()
+        while chunk := response.read(256 * 1024):
             runner.check()
             received += len(chunk)
             if received > update.size:
                 raise ValueError("Unexpected update size")
             checksum.update(chunk)
             file.write(chunk)
-            progress(100 * received // update.size, "Descargando actualización…")
+            elapsed = time.monotonic() - started
+            remaining = -1
+            if received == update.size:
+                remaining = 0
+            elif elapsed >= 0.25:
+                remaining = math.ceil((update.size - received) * elapsed / received)
+            progress(received, remaining)
     if received != update.size or checksum.hexdigest() != update.digest:
         raise ValueError("Update verification failed")
 

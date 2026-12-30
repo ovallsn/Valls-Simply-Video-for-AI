@@ -28,6 +28,19 @@ class UpdatesTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             updates.select_update(release, "0.31.0", "abc")
 
+    def test_download_progress_and_estimate(self):
+        data = b"x" * (3 * 256 * 1024)
+        update = updates.Update("0.32.0", "https://github.com/example.zip", len(data),
+                                hashlib.sha256(data).hexdigest())
+        samples = []
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "update.zip"
+            with patch.object(updates, "urlopen", return_value=io.BytesIO(data)), \
+                    patch.object(updates.time, "monotonic", side_effect=[10, 10.1, 12, 13]):
+                updates.download(update, path, Runner(), lambda *sample: samples.append(sample))
+            self.assertEqual(path.read_bytes(), data)
+        self.assertEqual(samples, [(262144, -1), (524288, 1), (786432, 0)])
+
     def test_corrupt_download_is_discarded(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

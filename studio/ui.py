@@ -396,6 +396,95 @@ class Monitor(QWidget):
             painter.drawRoundedRect(rect, 5, 5)
 
 
+class UpdateDialog(QDialog):
+    transfer = Signal(int, int)
+
+    def __init__(self, parent: Window, update: updates.Update):
+        super().__init__(parent)
+        self.setObjectName("updateDialog")
+        self.setWindowTitle(parent.t("Actualización disponible"))
+        self.setFixedWidth(500)
+        self.setWindowFlag(Qt.WindowType.WindowContextHelpButtonHint, False)
+        self.update_info = update
+        self.downloading = False
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(26, 24, 26, 22)
+        layout.setSpacing(14)
+        self.heading = label(parent.t("Versión {} disponible").format(update.version), "workTitle", True)
+        layout.addWidget(self.heading)
+        versions = f"v{updates.VERSION} → v{update.version}"
+        self.details = label(f"{versions}   ·   GitHub   ·   {update.size / 1e6:.1f} MB", "fileName")
+        layout.addWidget(self.details)
+        self.note = label(parent.t("La aplicación se reiniciará tras verificar la descarga."), "muted", True)
+        layout.addWidget(self.note)
+        self.progress = QProgressBar()
+        self.progress.setTextVisible(False)
+        self.progress.setValue(0)
+        self.progress.setAccessibleName(parent.t("Descargando actualización…"))
+        self.progress.hide()
+        layout.addWidget(self.progress)
+        self.metrics = QWidget()
+        row = QHBoxLayout(self.metrics)
+        row.setContentsMargins(0, 0, 0, 0)
+        self.percent = label("0 %", "percent")
+        self.eta_label = label(parent.t("Tiempo restante"), "muted", True)
+        self.eta = label("", "readout")
+        self.eta.setAccessibleName(self.eta_label.text())
+        row.addWidget(self.percent)
+        row.addStretch()
+        row.addWidget(self.eta_label)
+        row.addWidget(self.eta)
+        layout.addWidget(self.metrics)
+        self.metrics.hide()
+        actions = QHBoxLayout()
+        actions.addStretch()
+        self.later = button(parent.t("Más tarde"), self.reject, "secondary")
+        self.later.setDefault(True)
+        self.confirm = button(parent.t("Actualizar ahora"), self.begin, "primary")
+        actions.addWidget(self.later)
+        actions.addWidget(self.confirm)
+        layout.addSpacing(6)
+        layout.addLayout(actions)
+        self.transfer.connect(self.show_transfer)
+
+    def begin(self):
+        self.downloading = True
+        self.confirm.hide()
+        self.later.setText(self.parent().t("Cancelar"))
+        self.later.setFocus()
+        self.heading.setText(self.parent().t("Descargando actualización…"))
+        self.note.hide()
+        self.metrics.show()
+        self.progress.show()
+        self.show_transfer(0, -1)
+        self.adjustSize()
+        self.parent().download_update(self)
+
+    def show_transfer(self, received: int, remaining: int):
+        if not self.later.isEnabled():
+            return
+        total = self.update_info.size
+        value = received * 100 // total
+        self.progress.setValue(value)
+        self.percent.setText(f"{value} %")
+        self.details.setText(f"{received / 1e6:.1f} / {total / 1e6:.1f} MB")
+        if remaining == 0:
+            self.heading.setText(self.parent().t("Verificando el paquete…"))
+            self.eta_label.hide()
+            self.eta.clear()
+            self.note.show()
+        else:
+            self.eta.setText("—" if remaining < 0 else f"≈ {remaining // 60:02d}:{remaining % 60:02d}")
+
+    def reject(self):
+        if self.downloading:
+            self.later.setEnabled(False)
+            self.heading.setText(self.parent().t("Cancelando y limpiando archivos temporales…"))
+            self.parent().cancel()
+        else:
+            super().reject()
+
+
 class ImageDialog(QDialog):
     def __init__(self, parent: QWidget, path: Path, frame: Frame):
         super().__init__(parent)
@@ -499,6 +588,7 @@ class Window(QMainWindow):
         self.poster_job = None
         self.update_check = None
         self.pending_update = None
+        self.update_dialog: UpdateDialog | None = None
         self.prompted_version = None
         self.closing = False
         self.allow_close = False
@@ -2455,27 +2545,26 @@ class Window(QMainWindow):
         if self.draft and not self.exported:
             self.status("Guarda el análisis antes de actualizar.", "warning")
             return
-        message = self.t("Descarga de GitHub de {} MB. La aplicación se reiniciará al terminar.")
-        message = message.format(f"{update.size / 1e6:.1f}")
-        prompt = QMessageBox(self)
-        prompt.setWindowTitle(self.t("Actualización disponible"))
-        prompt.setText(self.t("Versión {} disponible").format(update.version))
-        prompt.setInformativeText(message)
-        accept = prompt.addButton(self.t("Actualizar ahora"), QMessageBox.ButtonRole.AcceptRole)
-        later = prompt.addButton(self.t("Más tarde"), QMessageBox.ButtonRole.RejectRole)
-        prompt.setDefaultButton(later)
-        prompt.setEscapeButton(later)
-        prompt.exec()
-        if prompt.clickedButton() is accept and not self.closing:
-            self.start(lambda runner, progress: updates.stage(update, runner, progress),
-                       self.install_update, "Descargando actualización…")
+        dialog = UpdateDialog(self, update)
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialog.open()
+
+    def download_update(self, dialog: UpdateDialog):
+        self.update_dialog = dialog
+        update, progress = dialog.update_info, dialog.transfer.emit
+        self.start(lambda runner, _: updates.stage(update, runner, progress),
+                   self.install_update, "Descargando actualización…")
 
     def install_update(self, package):
+        dialog = self.update_dialog
         if self.closing:
             package.unlink(missing_ok=True)
             return
+        dialog.heading.setText(self.t("Reiniciando la aplicación…"))
+        self.status("Reiniciando la aplicación…")
+        dialog.later.setEnabled(False)
         try:
-            updates.launch(self.pending_update)
+            updates.launch(dialog.update_info)
         except OSError as error:
             package.unlink(missing_ok=True)
             self.status(str(error), "error")
@@ -2504,6 +2593,9 @@ class Window(QMainWindow):
         self.job = None
         job.deleteLater()
         error = job.error
+        if self.update_dialog and not error and job.runner.cancelled.is_set():
+            job.result.unlink(missing_ok=True)
+            error = Cancelled()
         if not error:
             success(job.result)
         else:
@@ -2512,6 +2604,9 @@ class Window(QMainWindow):
                 self.status("Tarea cancelada.", "warning")
             else:
                 self.status(self.error_message(error), "error")
+        if self.update_dialog:
+            self.update_dialog.done(QDialog.DialogCode.Rejected if error else QDialog.DialogCode.Accepted)
+            self.update_dialog = None
         self.update_actions()
         if self.closing and not self.allow_close:
             self.clear_and_close()

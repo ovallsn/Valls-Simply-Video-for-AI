@@ -18,6 +18,10 @@ Mueve el cursor para ver el vídeo. Haz clic para fijar el instante.|Hover to pr
 Buscar actualizaciones|Check for updates|Rechercher des mises à jour
 Buscando actualizaciones…|Checking for updates…|Recherche de mises à jour…
 Actualizar|Update|Mettre à jour
+Tiempo restante|Time remaining|Temps restant
+Verificando el paquete…|Verifying the package…|Vérification du paquet…
+Reiniciando la aplicación…|Restarting the app…|Redémarrage de l’application…
+La aplicación se reiniciará tras verificar la descarga.|The app will restart after verifying the download.|L’application redémarrera après vérification du téléchargement.
 Actualización disponible|Update available|Mise à jour disponible
 Versión {} disponible|Version {} is available|La version {} est disponible
 Actualizar ahora|Update now|Mettre à jour
