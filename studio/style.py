@@ -140,7 +140,12 @@ QHeaderView::section { border-bottom: 1px solid #37373a; padding: 7px 10px; font
 QProgressBar { min-height: 3px; max-height: 3px; border: 0; background: #2b2b2f; }
 QProgressBar::chunk { background: #9bd7ff; }
 QDialog#updateDialog { background: #191d21; }
-QDialog#updateDialog QLabel#percent { font-size: 30px; font-weight: 600; color: #9bd7ff; }
+QDialog#updateDialog QLabel#workTitle { font-size: 24px; }
+QDialog#updateDialog QLabel#muted, QDialog#updateDialog QLabel#fileName { font-size: 16px; }
+QDialog#updateDialog QLabel#readout { font-size: 20px; }
+QDialog#updateDialog QPushButton { font-size: 16px; min-height: 30px; padding: 8px 20px; }
+QDialog#updateDialog QPushButton:focus { padding: 7px 19px; }
+QDialog#updateDialog QLabel#percent { font-size: 34px; font-weight: 600; color: #9bd7ff; }
 QDialog#updateDialog QProgressBar { min-height: 7px; max-height: 7px; background: #353d46; border-radius: 3px; }
 QDialog#updateDialog QProgressBar::chunk { border-radius: 3px; }
 QLabel#instantHelp, QToolTip { color: #f5f5f6; background: #23242a; border: 1px solid #686a72; padding: 8px; }

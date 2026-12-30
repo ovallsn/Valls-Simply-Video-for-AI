@@ -22,7 +22,7 @@ LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
 APP = "VallsSimplifyVideoAI"
 EXE = APP + ".exe"
 MANIFEST = ".build-files.json"
-VERSION = "0.31.6"
+VERSION = "0.31.7"
 
 
 @dataclass(frozen=True)
@@ -188,19 +188,19 @@ def replace_files(root: Path, version: str, checksum: str):
         try:
             subprocess.run([str(candidate), "--check-install", version], cwd=root, check=True, timeout=45,
                            env={**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"})
-            shutil.copyfile(executable, backup)
+            # Windows may allow renaming a mapped executable but deny overwriting it.
+            replace_when_unlocked(executable, backup)
             try:
                 replace_when_unlocked(candidate, executable)
-            except OSError:
-                # The original is still in place. Never overwrite it a second time.
-                backup.unlink(missing_ok=True)
-                raise
-            try:
                 os.replace(stage / MANIFEST, root / MANIFEST)
             except Exception:
                 replace_when_unlocked(backup, executable)
                 raise
-            backup.unlink(missing_ok=True)
+            try:
+                backup.unlink(missing_ok=True)
+            except PermissionError:
+                # A mapped copy can still be in use after the new version is installed.
+                backup.rename(root / ".retired.exe")
         finally:
             candidate.unlink(missing_ok=True)
 

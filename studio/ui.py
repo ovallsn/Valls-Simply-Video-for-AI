@@ -403,13 +403,13 @@ class UpdateDialog(QDialog):
         super().__init__(parent)
         self.setObjectName("updateDialog")
         self.setWindowTitle(parent.t("Actualización disponible"))
-        self.setFixedWidth(500)
+        self.setFixedWidth(640)
         self.setWindowFlag(Qt.WindowType.WindowContextHelpButtonHint, False)
         self.update_info = update
         self.downloading = False
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(26, 24, 26, 22)
-        layout.setSpacing(14)
+        layout.setContentsMargins(36, 30, 36, 28)
+        layout.setSpacing(16)
         self.heading = label(parent.t("Versión {} disponible").format(update.version), "workTitle", True)
         layout.addWidget(self.heading)
         versions = f"v{updates.VERSION} → v{update.version}"
@@ -2684,7 +2684,7 @@ def main():
     if os.name == "nt":
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("VallsSolutions.SimplifyVideoAI")
     if getattr(sys, "frozen", False):
-        for name in (".updater.exe", ".update-setup.exe"):
+        for name in (".updater.exe", ".update-setup.exe", ".retired.exe"):
             try:
                 (install_dir() / name).unlink(missing_ok=True)
             except OSError:

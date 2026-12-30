@@ -97,6 +97,18 @@ class UpdatesTest(unittest.TestCase):
                     self.assertEqual(fail.call_count, 1)
                 self.assertEqual(exe.read_bytes(), b"old")
                 self.assertFalse((root / ".previous.exe").exists())
+                move = updates.replace_when_unlocked
+
+                def fail_candidate(src, dest):
+                    if src.name == ".candidate.exe":
+                        raise PermissionError("locked candidate")
+                    move(src, dest)
+
+                with patch.object(updates, "replace_when_unlocked", side_effect=fail_candidate):
+                    with self.assertRaises(PermissionError):
+                        updates.replace_files(root, "0.32.0", digest)
+                self.assertEqual(exe.read_bytes(), b"old")
+                self.assertFalse((root / ".previous.exe").exists())
                 (root / ".previous.exe").write_bytes(b"old")
                 original_replace = updates.os.replace
 
