@@ -45,6 +45,20 @@ class UpdatesTest(unittest.TestCase):
             updates.wait_for_exit(parent.pid)
             self.assertEqual(parent.poll(), 0)
 
+    def test_retry_on_windows_file_lock(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)
+            source, target = path / "new.exe", path / "old.exe"
+            source.write_bytes(b"new")
+            target.write_bytes(b"old")
+            original = updates.os.replace
+            with patch.object(updates.os, "replace", side_effect=[PermissionError(), None]) as replace:
+                with patch.object(updates.time, "sleep"):
+                    updates.replace_when_unlocked(source, target)
+                self.assertEqual(replace.call_count, 2)
+            original(source, target)
+            self.assertEqual(target.read_bytes(), b"new")
+
     def test_rollback_and_success(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -64,6 +78,13 @@ class UpdatesTest(unittest.TestCase):
                 self.assertEqual(exe.read_bytes(), b"old")
                 self.assertEqual(json.loads(manifest.read_text())["version"], "0.31.0")
                 verify.side_effect = None
+                with patch.object(updates, "replace_when_unlocked", side_effect=PermissionError()) as fail:
+                    with self.assertRaises(PermissionError):
+                        updates.replace_files(root, "0.32.0", digest)
+                    self.assertEqual(fail.call_count, 1)
+                self.assertEqual(exe.read_bytes(), b"old")
+                self.assertFalse((root / ".previous.exe").exists())
+                (root / ".previous.exe").write_bytes(b"old")
                 original_replace = updates.os.replace
 
                 def fail_manifest(src, dest):

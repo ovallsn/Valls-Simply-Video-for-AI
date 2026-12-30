@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.request import Request, urlopen
@@ -20,7 +21,7 @@ LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
 APP = "VallsSimplifyVideoAI"
 EXE = APP + ".exe"
 MANIFEST = ".build-files.json"
-VERSION = "0.31.3"
+VERSION = "0.31.4"
 
 
 @dataclass(frozen=True)
@@ -135,6 +136,19 @@ def wait_for_exit(pid: int):
         kernel.CloseHandle(handle)
 
 
+def replace_when_unlocked(source: Path, destination: Path):
+    # Windows can keep the executable mapped briefly after the process exits.
+    deadline = time.monotonic() + 30
+    while True:
+        try:
+            os.replace(source, destination)
+            return
+        except PermissionError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(.25)
+
+
 def replace_files(root: Path, version: str, checksum: str):
     package = root / ".update.zip"
     with package.open("rb") as file:
@@ -157,7 +171,10 @@ def replace_files(root: Path, version: str, checksum: str):
         executable = root / EXE
         backup = root / ".previous.exe"
         if backup.exists():
-            raise FileExistsError("A previous update needs recovery.")
+            with backup.open("rb") as saved, executable.open("rb") as current_file:
+                if hashlib.file_digest(saved, "sha256").digest() != hashlib.file_digest(current_file, "sha256").digest():
+                    raise FileExistsError("A previous update needs recovery.")
+            backup.unlink()
         candidate = root / ".candidate.exe"
         (stage / EXE).rename(candidate)
         try:
@@ -165,10 +182,15 @@ def replace_files(root: Path, version: str, checksum: str):
                            env={**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"})
             shutil.copyfile(executable, backup)
             try:
-                os.replace(candidate, executable)
+                replace_when_unlocked(candidate, executable)
+            except OSError:
+                # The original is still in place. Never overwrite it a second time.
+                backup.unlink(missing_ok=True)
+                raise
+            try:
                 os.replace(stage / MANIFEST, root / MANIFEST)
             except Exception:
-                os.replace(backup, executable)
+                replace_when_unlocked(backup, executable)
                 raise
             backup.unlink(missing_ok=True)
         finally:
