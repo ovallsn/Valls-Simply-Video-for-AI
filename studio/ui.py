@@ -28,6 +28,7 @@ from .export import ExportOptions, export
 from .download import download_video, video_link
 from .handoff import DEFAULT_GOALS, MAX_CAPTURES, PURPOSES, BriefRequest, SavedPackage, HANDOFF_ZIP, prepare_handoff, select_captures
 from .help_text import settings_help
+from . import updates
 from .vision import model_folder, suggest
 from .vision_summary import available as summary_available
 from .evidence import summary_for, summary_markdown
@@ -495,6 +496,8 @@ class Window(QMainWindow):
         self.cache.failed.connect(self.scrub_error)
         self.goal_purpose: str | None = None
         self.goal_edits: dict[str, str] = {}
+        self.update_check = None
+        self.pending_update = None
         self.closing = False
         self.allow_close = False
         self.output = Path(self.settings.value("output", str(Path.home() / "Videos"), str))
@@ -506,6 +509,8 @@ class Window(QMainWindow):
         self.change_language()
         if source:
             QTimer.singleShot(0, lambda: self.load_video(source))
+        if getattr(sys, "frozen", False):
+            QTimer.singleShot(1000, self.check_updates)
 
     def build(self):
         base = QWidget()
@@ -528,15 +533,18 @@ class Window(QMainWindow):
         self.nav_buttons = [self.nav_group.button(i) for i in range(3)]
         self.nav_buttons[0].setChecked(True)
         bar.addStretch()
-        self.language = self.settings.value("interface_language", "es", str)
+        self.language = self.settings.value("interface_language", "en", str)
         if self.language not in LANGUAGES:
-            self.language = "es"
+            self.language = "en"
         self.language_menu = Select()
         self.language_menu.setMinimumWidth(0)
         self.language_menu.setObjectName("languageMenu")
         for code, name in LANGUAGES.items():
             self.language_menu.addItem(name, code)
         self.language_menu.setCurrentIndex(self.language_menu.findData(self.language))
+        self.update_notice = button("", self.offer_update, "secondary")
+        self.update_notice.hide()
+        bar.addWidget(self.update_notice)
         bar.addWidget(self.language_menu)
         layout.addWidget(header)
         self.pages = QStackedWidget()
@@ -989,6 +997,9 @@ class Window(QMainWindow):
         self.visual_model.setDisabled(self.automatic_summary.isChecked())
         self.tool_detail = label("", "muted", True)
         panel.addWidget(self.tool_detail)
+        self.update_button = button("Check for updates", lambda: self.check_updates(True))
+        self.update_button.setVisible(getattr(sys, "frozen", False))
+        panel.addWidget(self.update_button)
         panel.addWidget(label("El texto visible y la voz se procesan en este equipo.", "muted", True))
         panel.addStretch()
         self.goal_heading = group.itemAt(0).widget()
@@ -2364,6 +2375,7 @@ class Window(QMainWindow):
         if not has_draft:
             self.monitor.title.setText(self.t("Procesando vídeo…" if self.job else "Vídeo preparado" if self.video else "De vídeo a contexto."))
             self.monitor.subtitle.setText(self.t("Consulta el progreso de la tarea en la barra inferior." if self.job else "Selecciona el objetivo o pulsa Analizar vídeo." if self.video else "Importa un vídeo para convertirlo en capturas, texto\ny una referencia lista para tu IA."))
+        self.update_notice.setEnabled(idle and not self.zip_job)
         self.language_menu.setEnabled(idle)
         frame = self.selected_frame()
         self.open_button.setEnabled(idle and self.scrub_index is None and frame is not None)
@@ -2379,6 +2391,60 @@ class Window(QMainWindow):
         self.describe_frame.setEnabled(idle)
         self.summary_button.setVisible(bool(self.draft and self.draft.summaries))
         self.summary_button.setEnabled(idle)
+
+    def check_updates(self, manual=False):
+        if self.update_check or self.closing:
+            return
+        job = Job(lambda *_: updates.check(), self)
+        self.update_check = job
+        self.update_button.setEnabled(False)
+        self.update_button.setText("Checking for updates…")
+        job.finished.connect(lambda: self.checked_updates(job, manual))
+        job.start()
+
+    def checked_updates(self, job, manual):
+        self.update_check = None
+        job.deleteLater()
+        self.update_button.setEnabled(True)
+        self.update_button.setText("Check for updates")
+        if self.closing:
+            return
+        if job.error:
+            if manual:
+                self.status("Unable to check for updates. Please try again later.", "warning")
+        elif job.result:
+            self.pending_update = job.result
+            self.update_notice.setText("Update to " + job.result.version)
+            self.update_notice.show()
+            if manual:
+                self.offer_update()
+        elif manual:
+            self.status("You have the latest version.", "success")
+
+    def offer_update(self):
+        update = self.pending_update
+        if not update or self.job or self.zip_job:
+            return
+        if self.draft and not self.exported:
+            self.status("Save your analysis before updating.", "warning")
+            return
+        message = (f"Download version {update.version} ({update.size / 1e6:.1f} MB) from GitHub? "
+                   "The app will close and restart after verification.")
+        if QMessageBox.question(self, "Update", message) == QMessageBox.StandardButton.Yes:
+            self.start(lambda runner, progress: updates.stage(update, runner, progress),
+                       self.install_update, "Downloading update…")
+
+    def install_update(self, package):
+        if self.closing:
+            package.unlink(missing_ok=True)
+            return
+        try:
+            updates.launch(self.pending_update)
+        except OSError as error:
+            package.unlink(missing_ok=True)
+            self.status(str(error), "error")
+            return
+        self.close()
 
     def start(self, fn: Callable, success: Callable, message: str):
         if self.job:
@@ -2453,6 +2519,8 @@ class Window(QMainWindow):
 
     def closeEvent(self, event):
         self.zip_pending = False
+        if self.update_check:
+            self.update_check.wait()
         if self.zip_job:
             self.zip_job.runner.cancel()
             self.zip_job.wait()
@@ -2481,6 +2549,12 @@ class Window(QMainWindow):
 def main():
     if os.name == "nt":
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("VallsSolutions.SimplifyVideoAI")
+    if getattr(sys, "frozen", False):
+        for name in (".updater.exe", ".update-setup.exe"):
+            try:
+                (install_dir() / name).unlink(missing_ok=True)
+            except OSError:
+                pass
     app = QApplication(sys.argv)
     app.setApplicationName(APP_TITLE)
     app.setWindowIcon(QIcon(str(app_icon())))

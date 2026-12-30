@@ -2,86 +2,90 @@
   <img src="assets/valls.png" width="72" alt="Valls Solutions">
 </p>
 
-<h1 align="center">Valls Simplify Video AI</h1>
+<h1 align="center">Valls Simply Video for AI</h1>
 
-<p align="center">Convierte un vídeo en un ZIP con imágenes, texto y una petición lista para ChatGPT, Codex u otra IA.</p>
+<p align="center">Turn a video into a ZIP of timestamped images, a transcript and a prompt for ChatGPT, Codex or another AI assistant.</p>
 
 <p align="center">
-  <strong><a href="https://github.com/ovallsn/VideoStoryboardStudio/releases/download/v0.30.0/VallsSimplifyVideoAI-0.30.0-Setup-x64.exe">Descargar para Windows</a></strong>
-  · <a href="https://github.com/ovallsn/VideoStoryboardStudio/releases/latest">Última versión</a>
-  · <a href="docs/GUIA.md">Guía de uso</a>
+  <strong><a href="https://github.com/ovallsn/Valls-Simply-Video-for-AI/releases/download/v0.31.0/VallsSimplifyVideoAI-0.31.0-Setup-x64.exe">Download for Windows</a></strong>
+  · <a href="https://github.com/ovallsn/Valls-Simply-Video-for-AI/releases/latest">Latest release</a>
+  · <a href="docs/GUIDE.md">User guide</a>
 </p>
 
-![Revisión del cuarto paso de un taller de cerámica. El visor muestra el cuenco, el texto visible y las ocho capturas de la línea de tiempo.](docs/images/revision.png)
+![The review window shows the fourth step of a pottery workshop, the recognized text and eight frames on the timeline.](docs/images/review.png)
 
-## ¿Para qué sirve?
+## What it does
 
-Si quieres que una IA explique un tutorial o reconstruya el funcionamiento de una interfaz, puedes compartir los momentos que muestran cada cambio. La aplicación conserva las marcas de tiempo, extrae el texto visible y transcribe la voz. Tú decides qué imágenes incluir y qué quieres que haga la IA con ellas.
+A tutorial can show more than its narration explains. Valls Simplify Video AI captures the moments that matter, reads on-screen text and transcribes the audio. You choose the task for your AI assistant and the images it receives.
 
-En el ejemplo de arriba, el vídeo dura 16 segundos. Una captura cada dos segundos recoge los ocho pasos del taller. La imagen de los seis segundos muestra cómo se levantan las paredes del cuenco. El panel derecho deja comprobar el texto reconocido antes de enviarlo.
+In the 16-second pottery example above, a frame every two seconds captures all eight steps. At 00:06 the instructor raises the walls of the bowl. You can compare the recognized text with the original frame and adjust the selection before sharing it.
 
-## Instalar y empezar
+## Get started
 
-1. Descarga el [instalador 0.30.0](https://github.com/ovallsn/VideoStoryboardStudio/releases/download/v0.30.0/VallsSimplifyVideoAI-0.30.0-Setup-x64.exe) para Windows 10 u 11 de 64 bits. Ocupa 510 MB y se instala por usuario. El ejecutable está sin firma digital, por lo que Windows puede mostrar una advertencia.
-2. Abre **Valls Simplify Video AI** desde el menú Inicio. Arrastra un archivo o pega un enlace público de TikTok, YouTube, Instagram o Facebook. La importación por URL necesita Internet.
-3. Elige el objetivo, por ejemplo **Explicar cómo funciona**, y pulsa **Analizar vídeo**. Para revisar las capturas antes de guardar, desactiva **Guardar al final**.
-4. En **Revisión**, mueve el cursor sobre la línea de tiempo, selecciona las imágenes que necesites y guarda la carpeta. Adjunta `PAQUETE_PARA_IA.zip` a tu conversación. Si tu asistente no admite ZIP, adjunta `00_BRIEF.md` y los JPG.
+1. Download the [Windows installer](https://github.com/ovallsn/Valls-Simply-Video-for-AI/releases/download/v0.31.0/VallsSimplifyVideoAI-0.31.0-Setup-x64.exe) for 64-bit Windows 10 or 11. The installer is unsigned, so Windows may display a warning.
+2. Open **Valls Simplify Video AI** from the Start menu. Drag in a local video or paste a public TikTok, YouTube, Instagram or Facebook link.
+3. Choose an AI task such as **Explain how it works**. Turn off **Save when done** if you want to review the images first. Click **Analyze video**.
+4. Scrub the timeline in **Review**. Add or remove frames and click **Save folder**. Share `PAQUETE_PARA_IA.zip` with your assistant. If it cannot read ZIP files, attach `00_BRIEF.md` and the JPGs.
 
 <details>
-<summary>Ver la pantalla de preparación y los ajustes</summary>
+<summary>See the preparation and settings screens</summary>
 
-### Preparar
+### Prepare
 
-Elige el vídeo, la petición para la IA y la carpeta de salida. Puedes editar el mensaje antes de analizar.
+Pick the video, edit the request for your AI assistant and choose where to save the result.
 
-![Preparación de un vídeo local con el objetivo Explicar cómo funciona y la carpeta de salida.](docs/images/preparar.png)
+![A local video with the Explain how it works task and an output folder.](docs/images/prepare.png)
 
-### Ajustes
+### Settings
 
-Elige entre muestreo por escenas, diseño web, intervalo fijo o todos los fotogramas. Puedes ajustar el número de imágenes, el idioma del OCR y la transcripción.
+Choose scene sampling, web design, a fixed interval or every frame. Set the image limit and the languages for text recognition and speech.
 
-![Ajustes de muestreo cada dos segundos, con OCR en español y un máximo de veinte imágenes para el ZIP.](docs/images/ajustes.png)
+![Settings for a two-second interval, English OCR, a twenty-image limit and the Check for updates button.](docs/images/settings.png)
 
 </details>
 
-## Qué contiene el paquete
+## Updates
 
-| Archivo | Utilidad |
+Version 0.31.0 checks GitHub for a stable release at startup. You can also use **Settings → Check for updates**. Choose **Update to…** to see the download size and confirm. The app verifies the SHA-256 digest, closes and restarts. Code-only releases use a smaller package when installed dependencies match. A release with new dependencies may require the full package, downloaded inside the app. If you have 0.30.0, install 0.31.0 once to enable updates.
+
+## What is in the ZIP?
+
+| File | Purpose |
 | --- | --- |
-| `00_BRIEF.md` | Objetivo, instrucciones para la IA y referencias a las imágenes por tiempo. |
-| `01_captura_…jpg` y siguientes | Imágenes en orden cronológico para comprobar lo que ocurre. |
-| `transcript.txt` y `transcript.srt` | Voz transcrita y subtítulos, cuando hay audio y se activa la transcripción. |
-| `summary.md` | Interpretación por tramos si se activa el modelo visual. |
+| `00_BRIEF.md` | Your task, instructions and timestamped references to the images. |
+| `01_captura_…jpg` and subsequent images | Selected frames in chronological order. |
+| `transcript.txt` and `transcript.srt` | Transcription and subtitles when speech recognition is enabled. |
+| `summary.md` | A scene-by-scene interpretation when the visual model is enabled. |
 
-La exportación detallada añade el storyboard, el índice CSV y el informe JSON. Consulta la [guía de uso](docs/GUIA.md) para ver los modos y las opciones de exportación.
+Detailed export also includes a storyboard, a CSV index and a JSON report. See the [user guide](docs/GUIDE.md) for all export options.
 
-## Privacidad y modelo visual
+## Privacy and offline use
 
-El análisis se realiza en el ordenador. El instalador incluye el OCR y la transcripción. No necesitas una cuenta ni instalar Python o FFmpeg. La aplicación solo usa Internet para importar enlaces o descargar el modelo visual a petición del usuario.
+Video analysis, OCR and transcription run locally. The app needs no account or separate Python or FFmpeg installation. Internet access is used for release checks, URL imports and optional model downloads. Release checks request public metadata only. Videos and analysis results stay on your computer.
 
-Para obtener un resumen visual, pulsa **Ajustes → Descargar modelo visual**. La descarga opcional de Qwen3-VL-4B ocupa 3,33 GB. Después funciona sin conexión. Comprueba los detalles del resumen con las imágenes, especialmente cifras y textos pequeños.
+For automatic visual summaries, select **Settings → Download visual model**. The optional 3.33 GB download is a one-time step. The model then runs offline. Check small text and numbers against the images.
 
-## Tecnología
+## Technology
 
-| Componente | Tecnología |
+| Component | Technology |
 | --- | --- |
-| Aplicación de escritorio | Python 3.14, PySide6 y Qt |
-| Vídeo, audio y marcas de tiempo | FFmpeg y ffprobe |
-| Importación desde enlaces | yt-dlp y Deno |
-| OCR | Tesseract y RapidOCR con DirectML para inglés en equipos compatibles |
-| Transcripción | whisper.cpp y Whisper Base |
-| Resumen visual opcional | llama.cpp, Qwen3-VL-4B y Vulkan o CPU |
-| Instalador | PyInstaller y NSIS |
+| Desktop application | Python 3.14, PySide6 and Qt |
+| Video, audio and timestamps | FFmpeg and ffprobe |
+| URL imports | yt-dlp and Deno |
+| OCR | Tesseract and RapidOCR with DirectML for English on compatible hardware |
+| Transcription | whisper.cpp and Whisper Base |
+| Visual summaries | llama.cpp, Qwen3-VL-4B, Vulkan or CPU |
+| Installer | PyInstaller and NSIS |
 
-La interfaz está disponible en 18 idiomas, el OCR admite 22 modelos de texto y la transcripción ofrece 99 idiomas. Los motores y sus versiones se detallan en los [avisos de terceros](packaging/THIRD-PARTY.md).
+English is the default interface language. The app supports 18 interface languages, 22 OCR models and 99 transcription languages. See the [third-party notices](packaging/THIRD-PARTY.md).
 
-## Desarrollo
+## Development
 
-El código de la aplicación está en [studio](studio/), el empaquetado en [packaging](packaging/) y las pruebas en [tests](tests/). Consulta las [instrucciones de compilación](docs/GUIA.md#verificar-y-compilar-en-windows) y las [notas de la versión](RELEASE.md).
+The application lives in [studio](studio/), packaging in [packaging](packaging/) and tests in [tests](tests/). See the [build instructions](docs/GUIDE.md#build-and-test-on-windows), [release process](docs/PUBLISHING.md) and [release notes](RELEASE.md).
 
 ```powershell
 uv venv --python 3.14
 uv pip install -r requirements.txt -r requirements-gpu.txt
-.\.venv\Scripts\python.exe .\packaging\build.py --prepare-only
-.\.venv\Scripts\python.exe .\run.py
+./.venv/Scripts/python.exe ./packaging/build.py --prepare-only
+./.venv/Scripts/python.exe ./run.py
 ```

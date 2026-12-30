@@ -1,7 +1,12 @@
-# Valls Simplify Video AI 0.30.0
+# Valls Simply Video for AI 0.31.0
 
-Para Windows 10 y 11 de 64 bits. Descarga y ejecuta **VallsSimplifyVideoAI-0.30.0-Setup-x64.exe**. El instalador se ejecuta por usuario y está sin firma digital. Abre la aplicación desde el menú Inicio y arrastra un vídeo o pega una URL de TikTok, YouTube, Instagram o Facebook.
+**Download VallsSimplifyVideoAI-0.31.0-Setup-x64.exe** for 64-bit Windows 10 or 11. The installer is unsigned and installs for the current user. If you have 0.30.0, run this installer once to enable in-app updates.
 
-El análisis funciona localmente. Incluye la extracción de imágenes, el OCR, la transcripción e informes para compartir en un ZIP. La importación por URL requiere conexión. Si quieres que la aplicación genere un resumen visual, en Ajustes pulsa **Descargar modelo visual**. Son 3,33 GB y se descargan una sola vez. No se envían vídeos a un servidor.
+- The app now checks GitHub at startup. You can also check from Settings. Downloads require your approval.
+- The updater verifies SHA-256 and uses a smaller package for compatible code-only changes.
+- English is the default for new installations. Existing language preferences are preserved.
+- The repository includes an English guide and screenshots.
 
-Los archivos `SHA256SUMS.txt` y `FFmpeg-fuentes.zip` contienen las sumas de comprobación y el código fuente de FFmpeg. Los avisos de terceros se encuentran en la carpeta `third-party` de la instalación.
+Local video analysis includes OCR, transcription and an AI-ready ZIP. Internet access is needed for URL imports, update checks and the optional 3.33 GB visual model. Videos stay on your computer.
+
+The update ZIP is for the in-app updater. SHA256SUMS.txt lists the checksums. FFmpeg-fuentes.zip contains the FFmpeg sources and build recipe.

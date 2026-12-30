@@ -19,7 +19,7 @@ RequestExecutionLevel user
 SetCompressor /SOLID zlib
 VIProductVersion "${VALLS_VERSION}.0"
 VIAddVersionKey /LANG=1034 "ProductName" "${APP_NAME}"
-VIAddVersionKey /LANG=1034 "FileDescription" "Instalador de ${APP_NAME}"
+VIAddVersionKey /LANG=1034 "FileDescription" "Installer for ${APP_NAME}"
 VIAddVersionKey /LANG=1034 "FileVersion" "${VALLS_VERSION}"
 VIAddVersionKey /LANG=1034 "CompanyName" "Valls Solutions"
 VIAddVersionKey /LANG=1034 "LegalCopyright" "Valls Solutions"
@@ -30,9 +30,10 @@ VIAddVersionKey /LANG=1034 "LegalCopyright" "Valls Solutions"
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
-!insertmacro MUI_LANGUAGE "Spanish"
+!insertmacro MUI_LANGUAGE "English"
 
 Var TestMode
+Var UpdateMode
 
 Function .onInit
     ${GetParameters} $0
@@ -42,23 +43,46 @@ Function .onInit
     ${Else}
         StrCpy $TestMode 1
     ${EndIf}
+    ${GetOptions} $0 "/UPDATE" $UpdateMode
+    ${If} ${Errors}
+        StrCpy $UpdateMode 0
+    ${Else}
+        StrCpy $UpdateMode 1
+        StrCpy $1 0
+        wait_for_exit:
+        ClearErrors
+        Rename "$INSTDIR\VallsSimplifyVideoAI.exe" "$INSTDIR\VallsSimplifyVideoAI.old"
+        ${If} ${Errors}
+            IntOp $1 $1 + 1
+            ${If} $1 >= 75
+                SetErrorLevel 1
+                Abort
+            ${EndIf}
+            Sleep 200
+            Goto wait_for_exit
+        ${EndIf}
+    ${EndIf}
     ${IfNot} ${AtLeastWin10}
-        MessageBox MB_ICONSTOP "Se requiere Windows 10 u 11."
+        MessageBox MB_ICONSTOP "Windows 10 or 11 is required."
         Abort
     ${EndIf}
     ${IfNot} ${RunningX64}
-        MessageBox MB_ICONSTOP "Esta edición requiere Windows de 64 bits."
+        MessageBox MB_ICONSTOP "This edition requires 64-bit Windows."
         Abort
     ${EndIf}
 FunctionEnd
 
-Section "Aplicación"
+Section "Application"
     SetOutPath "$INSTDIR"
     File /r "${VALLS_APP_DIR}\*"
     ExecWait '"$INSTDIR\VallsSimplifyVideoAI.exe" --check-install' $0
     ${If} $0 != 0
         SetErrorLevel 1
-        Abort "No se pudo comprobar la instalación."
+        ${If} $UpdateMode == 1
+            Delete "$INSTDIR\VallsSimplifyVideoAI.exe"
+            Rename "$INSTDIR\VallsSimplifyVideoAI.old" "$INSTDIR\VallsSimplifyVideoAI.exe"
+        ${EndIf}
+        Abort "Installation check failed."
     ${EndIf}
     ${If} $TestMode == 1
         Goto done
@@ -73,6 +97,10 @@ Section "Aplicación"
     WriteRegStr HKCU "${UNINSTALL_KEY}" "UninstallString" '"$INSTDIR\Desinstalar.exe"'
     WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoModify" 1
     WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
+    ${If} $UpdateMode == 1
+        Delete "$INSTDIR\VallsSimplifyVideoAI.old"
+        Exec '"$INSTDIR\VallsSimplifyVideoAI.exe"'
+    ${EndIf}
     done:
 SectionEnd
 

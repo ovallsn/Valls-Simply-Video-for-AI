@@ -12,12 +12,12 @@ Personal utility for converting a local video or a public social-video link into
 
 ## Capabilities and constraints
 
-- Local analysis, OCR and transcription. Internet is only required when downloading an external video.
-- Import local files and TikTok, YouTube and Instagram video links.
+- Local analysis, OCR and transcription. Internet access is used for release checks, URL imports and optional model downloads.
+- Import local files and TikTok, YouTube, Instagram and Facebook video links.
 - Review frames in chronological order, retain real video timestamps and support manual additions and exclusions.
 - Export a compact brief, numbered images, optional transcription and a shareable ZIP, or detailed analysis.
 - Preserve the original video and existing output folders.
-- Native Windows controls in Spanish, with no external software installation required for the packaged app.
+- Native Windows controls in English by default, with no external software installation required for the packaged app.
 
 ## Product principles
 

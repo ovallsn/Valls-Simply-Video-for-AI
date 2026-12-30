@@ -22,7 +22,7 @@ RUNTIME = VENDOR / "runtime"
 NOTICE = VENDOR / "third-party"
 RELEASE = ROOT / ".release"
 APP = "VallsSimplifyVideoAI"
-VERSION = "0.30.0"
+VERSION = "0.31.0"
 WHEEL = "tesserocr-2.11.0-cp314-cp314-win_amd64.whl"
 FFMPEG_REV = "0cad0744d7b8346c4100412f72cf338f814862d9"
 FFMPEG_BUILD_REV = "572b5a81cf03f3b5cee8763e21d8bac1201edf0b"
@@ -216,6 +216,17 @@ def inventory(folder: Path) -> dict[str, int]:
     return files
 
 
+def write_manifest(folder: Path):
+    files = inventory(folder)
+    runtime = hashlib.sha256()
+    for name in sorted(files):
+        if name != APP + ".exe":
+            runtime.update(name.encode("utf8") + digest(folder / name).encode("ascii"))
+    key = runtime.hexdigest()[:20]
+    (folder / MANIFEST).write_text(json.dumps({"version": VERSION, "runtime": key, "files": files}), "utf8")
+    return key
+
+
 def publish(staged: Path, active: Path):
     """Replace only the managed portable build and restore it if promotion fails."""
     previous = active.with_name(".previous")
@@ -248,8 +259,8 @@ def build():
     active.parent.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dist, prefix=".build-") as temp:
         bundled = compile_bundle(Path(temp))
-        run(str(bundled / (APP + ".exe")), "--check-install", timeout=45)
-        (bundled / MANIFEST).write_text(json.dumps({"version": VERSION, "files": inventory(bundled)}), "utf8")
+        run(str(bundled / (APP + ".exe")), "--check-install", VERSION, timeout=45)
+        write_manifest(bundled)
         publish(bundled, active)
     return active
 
@@ -287,7 +298,8 @@ def main():
             RELEASE.mkdir(exist_ok=True)
             with tempfile.TemporaryDirectory(dir=RELEASE, prefix="setup-") as temp:
                 bundled = compile_bundle(Path(temp))
-                run(str(bundled / (APP + ".exe")), "--check-install", timeout=45)
+                run(str(bundled / (APP + ".exe")), "--check-install", VERSION, timeout=45)
+                write_manifest(bundled)
                 installer(bundled, args.nsis.resolve())
             print(f"Instalador listo en {RELEASE}")
         else:
@@ -309,7 +321,12 @@ def installer(bundled: Path, compiler: Path):
     setup = RELEASE / f"{APP}-{VERSION}-Setup-x64.exe"
     if setup.stat().st_size >= 2**31:
         raise ValueError("El instalador supera el límite de GitHub Releases.")
-    files = [setup, RELEASE / "FFmpeg-fuentes.zip"]
+    runtime = json.loads((bundled / MANIFEST).read_text("utf8"))["runtime"]
+    update = RELEASE / f"{APP}-{VERSION}-update-{runtime}.zip"
+    with ZipFile(update, "w", compression=ZIP_DEFLATED) as output:
+        for name in (APP + ".exe", MANIFEST):
+            output.write(bundled / name, name)
+    files = [setup, update, RELEASE / "FFmpeg-fuentes.zip"]
     (RELEASE / "SHA256SUMS.txt").write_text("".join(f"{digest(path)}  {path.name}\n" for path in files), "utf8")
 
 

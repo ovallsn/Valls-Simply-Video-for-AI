@@ -1,0 +1,167 @@
+"""Opt-in Windows updates. Only release metadata is fetched on startup."""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from urllib.request import Request, urlopen
+from zipfile import ZipFile
+
+from .runtime import install_dir
+
+REPO = "ovallsn/Valls-Simply-Video-for-AI"
+LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
+APP = "VallsSimplifyVideoAI"
+EXE = APP + ".exe"
+MANIFEST = ".build-files.json"
+VERSION = "0.31.0"
+
+
+@dataclass(frozen=True)
+class Update:
+    version: str
+    url: str
+    size: int
+    digest: str
+    full: bool = False
+
+
+def version_key(version: str) -> tuple[int, ...]:
+    if not re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+", version):
+        raise ValueError("Invalid version")
+    return tuple(map(int, version.split(".")))
+
+
+def select_update(release: dict, current: str, runtime: str) -> Update | None:
+    if release.get("draft") or release.get("prerelease"):
+        return None
+    tag = release["tag_name"]
+    version = tag.removeprefix("v")
+    if tag != "v" + version or version_key(version) <= version_key(current):
+        return None
+    assets = {asset["name"]: asset for asset in release["assets"] if asset.get("state") == "uploaded"}
+    for full in (False, True):
+        name = f"{APP}-{version}-Setup-x64.exe" if full else f"{APP}-{version}-update-{runtime}.zip"
+        if name not in assets:
+            continue
+        asset = assets[name]
+        url = f"https://github.com/{REPO}/releases/download/{tag}/{name}"
+        checksum = asset.get("digest") or ""
+        if (asset["browser_download_url"] != url or not re.fullmatch("sha256:[a-f0-9]{64}", checksum)
+                or not 0 < asset["size"] < (2**31 if full else 100_000_000)):
+            raise ValueError("Invalid update metadata")
+        return Update(version, url, asset["size"], checksum[7:], full)
+    raise ValueError("No compatible update package")
+
+
+def check() -> Update | None:
+    manifest = json.loads((install_dir() / MANIFEST).read_text("utf8"))
+    request = Request(LATEST, headers={"Accept": "application/vnd.github+json", "User-Agent": APP})
+    with urlopen(request, timeout=8) as response:
+        return select_update(json.loads(response.read(2_000_000)), VERSION, manifest["runtime"])
+
+
+def download(update: Update, path: Path, runner, progress):
+    received = 0
+    checksum = hashlib.sha256()
+    with urlopen(update.url, timeout=20) as response, path.open("xb") as file:
+        while chunk := response.read(1024 * 1024):
+            runner.check()
+            received += len(chunk)
+            if received > update.size:
+                raise ValueError("Unexpected update size")
+            checksum.update(chunk)
+            file.write(chunk)
+            progress(100 * received // update.size, "Downloading update…")
+    if received != update.size or checksum.hexdigest() != update.digest:
+        raise ValueError("Update verification failed")
+
+
+def stage(update: Update, runner, progress) -> Path:
+    root = install_dir()
+    if update.full and not (root / "Desinstalar.exe").is_file():
+        raise ValueError("This update requires the full installer from GitHub Releases.")
+    with tempfile.TemporaryDirectory(dir=root, prefix=".download-") as temp:
+        path = Path(temp) / "update.zip"
+        download(update, path, runner, progress)
+        runner.check()
+        destination = root / (".update-setup.exe" if update.full else ".update.zip")
+        path.rename(destination)
+        return destination
+
+
+def launch(update: Update):
+    root = install_dir()
+    if update.full:
+        subprocess.Popen([str(root / ".update-setup.exe"), "/S", "/UPDATE", f"/D={root}"],
+                         cwd=root, env={**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"})
+        return
+    worker = root / ".updater.exe"
+    if worker.exists():
+        worker.unlink()
+    shutil.copyfile(root / EXE, worker)
+    try:
+        subprocess.Popen([str(worker), "--apply-update", update.version, update.digest],
+                         cwd=root, creationflags=subprocess.CREATE_NO_WINDOW,
+                         env={**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"})
+    except OSError:
+        worker.unlink(missing_ok=True)
+        raise
+
+
+def replace_files(root: Path, version: str, checksum: str):
+    package = root / ".update.zip"
+    with package.open("rb") as file:
+        if hashlib.file_digest(file, "sha256").hexdigest() != checksum:
+            raise ValueError("Update verification failed")
+    current = json.loads((root / MANIFEST).read_text("utf8"))
+    with tempfile.TemporaryDirectory(dir=root, prefix=".apply-") as temp, ZipFile(package) as archive:
+        stage = Path(temp)
+        if sorted(archive.namelist()) != sorted([EXE, MANIFEST]):
+            raise ValueError("Unexpected update contents")
+        for name in (EXE, MANIFEST):
+            if archive.getinfo(name).file_size > 100_000_000:
+                raise ValueError("Update too large")
+            with archive.open(name) as src, (stage / name).open("xb") as dest:
+                shutil.copyfileobj(src, dest)
+        manifest = json.loads((stage / MANIFEST).read_text("utf8"))
+        if (manifest["version"] != version or version_key(version) <= version_key(VERSION)
+                or manifest["runtime"] != current["runtime"]):
+            raise ValueError("Incompatible update")
+        previous = stage / "previous.exe"
+        deadline = time.monotonic() + 15
+        while True:
+            try:
+                (root / EXE).rename(previous)
+                break
+            except PermissionError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(.2)
+        try:
+            (stage / EXE).rename(root / EXE)
+            subprocess.run([str(root / EXE), "--check-install", version], cwd=root, check=True, timeout=45)
+            os.replace(stage / MANIFEST, root / MANIFEST)
+        except Exception:
+            os.replace(previous, root / EXE)
+            raise
+
+
+def apply(version: str, checksum: str):
+    root = install_dir()
+    try:
+        replace_files(root, version, checksum)
+    except Exception:
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, "Update failed. Please try again.", APP, 0x10)
+    finally:
+        (root / ".update.zip").unlink(missing_ok=True)
+        subprocess.Popen([str(root / EXE)], cwd=root,
+                         env={**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"})

@@ -1,9 +1,9 @@
-# Valls Simplify Video AI
+# Valls Simply Video for AI
 
-El remoto oficial es `origin` en https://github.com/ovallsn/VideoStoryboardStudio y la rama de publicación es `main`.
+The official remote is `origin` at https://github.com/ovallsn/Valls-Simply-Video-for-AI. Publish to `main`.
 
-Cuando completes un cambio solicitado en este proyecto, verifica el resultado, revisa el diff, prepara solo los archivos del cambio, crea un commit y súbelo a GitHub. Comprueba el SHA remoto. Si aparecen cambios ajenos, conserva su contenido y exclúyelos del commit. Si la rama remota ha avanzado, integra los cambios sin sobrescribirlos. Nunca fuerces el push.
+When a requested change is complete, verify it, review the diff, stage only the intended files, commit and push to GitHub. Verify the remote SHA. Preserve unrelated work and keep it out of the commit. Integrate remote changes without overwriting them. Never force-push.
 
-Ejecuta `.\.venv\Scripts\python.exe -m unittest discover -s tests -q` para los cambios de código. Mantén fuera de Git los vídeos, capturas privadas, resultados, modelos, binarios, credenciales y entornos locales.
+Run `./.venv/Scripts/python.exe -m unittest discover -s tests -q` for code changes. Keep videos, private screenshots, generated results, models, binaries, credentials and local environments out of Git. Use English for public documentation, screenshots and release notes.
 
-Para una nueva versión de la aplicación, actualiza la versión en `packaging/build.py`, README y RELEASE. Compila el instalador, comprueba los hashes y la instalación. Publica una etiqueta de versión y los archivos de la versión en GitHub Releases. Los cambios de documentación se publican en main sin regenerar el instalador. Consulta [publicación](docs/PUBLICACION.md).
+For an application release, update the version in `studio/updates.py`, `packaging/build.py`, README and RELEASE. Build and verify the installer and update package. Publish the release tag and assets to GitHub Releases. Push documentation-only changes to main without rebuilding the installer. See [publishing](docs/PUBLISHING.md).
