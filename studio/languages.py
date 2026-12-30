@@ -10,6 +10,20 @@ from .runtime import install_dir
 # Spanish | English | French
 _CATALOG = """
 Resumen automático|Automatic summary|Résumé automatique
+Resume los cambios visibles y relaciona cada tramo con sus imágenes.|Summarize what changes on screen and link each section to its frames.|Résumez les changements à l’écran et associez chaque passage à ses images.
+Sugiere una descripción para cada imagen. Puedes editarla antes de exportar.|Suggest a caption for each image. Edit it before exporting.|Proposez une légende pour chaque image. Vous pouvez la modifier avant l’export.
+Cambiar vídeo|Change video|Changer de vidéo
+1 captura|1 frame|1 image
+Mueve el cursor para ver el vídeo. Haz clic para fijar el instante.|Hover to preview. Click to hold a frame.|Survolez pour prévisualiser. Cliquez pour figer l’image.
+Buscar actualizaciones|Check for updates|Rechercher des mises à jour
+Buscando actualizaciones…|Checking for updates…|Recherche de mises à jour…
+Actualizar|Update|Mettre à jour
+Actualizar a {}|Update to {}|Passer à la version {}
+Ya tienes la última versión.|You have the latest version.|Vous avez la dernière version.
+No se pudo consultar GitHub. Inténtalo más tarde.|Could not reach GitHub. Try again later.|GitHub est inaccessible. Réessayez plus tard.
+Guarda el análisis antes de actualizar.|Save your analysis before updating.|Enregistrez votre analyse avant la mise à jour.
+Descargando actualización…|Downloading update…|Téléchargement de la mise à jour…
+¿Descargar la versión {} ({} MB) de GitHub? La aplicación se reiniciará tras verificarla.|Download version {} ({} MB) from GitHub? The app will restart after verification.|Télécharger la version {} ({} Mo) depuis GitHub ? L’application redémarrera après vérification.
 Descargar modelo visual · 3,33 GB|Download visual model · 3.33 GB|Télécharger le modèle visuel · 3,33 Go
 Se descargarán 3,33 GB de Hugging Face. El análisis se hará en este equipo sin subir vídeos. ¿Continuar?|Download 3.33 GB from Hugging Face? Analysis runs on this computer without uploading videos.|Télécharger 3,33 Go depuis Hugging Face ? L’analyse se fait sur cet ordinateur sans envoyer de vidéos.
 Descargando modelo visual…|Downloading visual model…|Téléchargement du modèle visuel…
@@ -29,13 +43,13 @@ Revisa las sugerencias antes de incluirlas en el ZIP.|Review suggestions before 
 Describir imagen|Describe image|Décrire l’image
 Revisar sugerencia…|Review suggestion…|Vérifier la suggestion…
 Sin descripción fiable.|No reliable description.|Aucune description fiable.
-Elige el objetivo antes de pegar el enlace. La descarga empieza al pegarlo.|Choose a goal first. Pasting a link starts the download.|Choisissez d’abord l’objectif. Le téléchargement démarre dès que vous collez le lien.
-La descarga empieza al pegar el enlace.|Pasting a link starts the download.|Collez le lien pour lancer le téléchargement.
+Elige el objetivo antes de pegar el enlace. La descarga empieza al pegarlo.|Choose a task first. Paste a link to start the download.|Choisissez d’abord l’objectif. Le téléchargement démarre dès que vous collez le lien.
+La descarga empieza al pegar el enlace.|Paste a link to start the download.|Collez le lien pour lancer le téléchargement.
 Elige qué quieres que haga la IA con el vídeo. Puedes editar el texto.|Choose what you want the AI to do with the video. You can edit the text.|Choisissez ce que l’IA doit faire avec la vidéo. Vous pouvez modifier le texte.
-Selecciona un objetivo para empezar. Para usar el actual, pulsa Analizar vídeo.|Choose a goal to start, or click Analyze video to use the current one.|Choisissez un objectif ou cliquez sur Analyser la vidéo pour utiliser l’objectif actuel.
-Al terminar, abre el resultado y comparte el ZIP con tu IA.|When done, open the result and share the ZIP with your AI.|À la fin, ouvrez le résultat et partagez le ZIP avec votre IA.
+Selecciona un objetivo para empezar. Para usar el actual, pulsa Analizar vídeo.|Choose a task to start, or click Analyze video.|Choisissez un objectif ou cliquez sur Analyser la vidéo pour utiliser l’objectif actuel.
+Al terminar, abre el resultado y comparte el ZIP con tu IA.|Share the ZIP from the output folder.|À la fin, ouvrez le résultat et partagez le ZIP avec votre IA.
 En Revisión, pulsa Exportar… para guardar el resultado.|In Review, click Export… to save the result.|Dans Révision, cliquez sur Exporter… pour enregistrer le résultat.
-En Revisión, pulsa Guardar carpeta para crear el ZIP.|In Review, click Save folder to create the ZIP.|Dans Révision, cliquez sur Enregistrer le dossier pour créer le ZIP.
+En Revisión, pulsa Guardar carpeta para crear el ZIP.|Choose the frames in Review, then save the ZIP.|Dans Révision, cliquez sur Enregistrer le dossier pour créer le ZIP.
 Pulsa Analizar vídeo para empezar.|Click Analyze video to start.|Cliquez sur Analyser la vidéo pour commencer.
 Idioma|Language|Langue
 Contenido de la carpeta|Folder contents|Contenu du dossier
@@ -50,7 +64,7 @@ Nuevo análisis|New analysis|Nouvelle analyse
 Importa una referencia y define lo que quieres que tu IA haga con ella.|Import a video and tell your AI what to do with it.|Importez une vidéo et indiquez à votre IA ce que vous souhaitez obtenir.
 Importar vídeo|Import video|Importer une vidéo
 Desde un archivo local o un enlace de vídeo.|From a local file or a video link.|Depuis un fichier local ou un lien vidéo.
-Preparar entrega|Set up output|Préparer le dossier
+Preparar entrega|Export options|Options d’export
 Personaliza el objetivo y el formato de salida.|Choose the goal and output format.|Définissez l’objectif et le format de sortie.
 Ajustes de análisis|Analysis settings|Réglages de l’analyse
 Controla la calidad de las capturas y el procesamiento local.|Adjust frame quality and local processing.|Réglez la qualité des captures et le traitement local.
@@ -67,7 +81,7 @@ Importar|Import|Importer
 Enlace de TikTok, YouTube, Instagram o Facebook|TikTok, YouTube, Instagram or Facebook link|Lien TikTok, YouTube, Instagram ou Facebook
 Pega un enlace de TikTok, YouTube, Instagram o Facebook para guardar el MP4 y preparar la referencia.|Paste a TikTok, YouTube, Instagram or Facebook link to download the MP4 and prepare your reference.|Collez un lien TikTok, YouTube, Instagram ou Facebook pour télécharger le MP4 et préparer votre dossier.
 TikTok, YouTube, Instagram y Facebook · Descarga MP4|TikTok, YouTube, Instagram and Facebook · MP4 download|TikTok, YouTube, Instagram et Facebook · Téléchargement MP4
-Editar ajustes|Edit settings|Modifier les réglages
+Editar ajustes|Sampling settings|Réglages de capture
 Método de extracción|Extraction method|Méthode d’extraction
 Modo de extracción|Extraction mode|Mode d’extraction
 Rápido|Quick|Rapide
@@ -97,13 +111,13 @@ Audio en francés|French audio|Audio en français
 Formato de salida|Output format|Format de sortie
 Carpeta para ChatGPT y Codex|Folder for ChatGPT and Codex|Dossier pour ChatGPT et Codex
 Exportación detallada|Detailed export|Export détaillé
-Objetivo de la IA|AI task|Objectif de l’IA
+Objetivo de la IA|What should the AI do?|Objectif de l’IA
 Objetivo del brief|Brief objective|Objectif du brief
-Explicar cómo funciona|Explain how it works|Expliquer le fonctionnement
+Explicar cómo funciona|Explain the steps|Expliquer les étapes
 Reproducir el funcionamiento|Recreate the workflow|Reproduire le fonctionnement
 Construir una web de referencia|Build a reference website|Créer un site de référence
 Qué quieres conseguir con este vídeo|What you want to achieve with this video|Votre objectif pour cette vidéo
-Edita el objetivo si lo necesitas|Edit the goal if needed|Modifiez l’objectif si nécessaire
+Edita el objetivo si lo necesitas|You can edit this prompt.|Modifiez la demande avant l’analyse.
 Guardar en|Save to|Enregistrer dans
 Carpeta de salida seleccionada|Selected output folder|Dossier de sortie sélectionné
 Cambiar|Change|Changer
@@ -157,7 +171,7 @@ Analizar vídeo|Analyze video|Analyser la vidéo
 Cancelar|Cancel|Annuler
 Exportar|Export|Exporter
 Exportar…|Export…|Exporter…
-Guardar carpeta|Save folder|Enregistrer le dossier
+Guardar carpeta|Save ZIP|Enregistrer le ZIP
 Cerrar|Close|Fermer
 Visor de fotogramas|Frame viewer|Visionneuse
 Ver a tamaño real|Actual size|Taille réelle
@@ -193,7 +207,7 @@ Tiempo en segundos desde el inicio del vídeo|Seconds from the start of the vide
 Procesando vídeo…|Processing video…|Traitement de la vidéo…
 Vídeo preparado|Video ready|Vidéo prête
 Consulta el progreso de la tarea en la barra inferior.|Track progress in the bottom bar.|Suivez la progression dans la barre inférieure.
-Selecciona el objetivo o pulsa Analizar vídeo.|Choose a goal or click Analyze video.|Choisissez un objectif ou cliquez sur Analyser la vidéo.
+Selecciona el objetivo o pulsa Analizar vídeo.|Choose a task or click Analyze video.|Choisissez un objectif ou cliquez sur Analyser la vidéo.
 De vídeo a contexto.|From video to context.|De la vidéo au contexte.
 Vídeo|Video|Vidéo
 ZIP para IA|AI ZIP|ZIP pour IA
@@ -280,8 +294,8 @@ Faltan los datos de OCR incluidos en la aplicación|Missing OCR data|Données OC
 No se pudo iniciar el motor de OCR de la aplicación|Could not start OCR|Impossible de démarrer l’OCR
 El índice de fotogramas de FFmpeg es incoherente.|Inconsistent FFmpeg frame index.|Index des images FFmpeg incohérent.
 El número de imágenes extraídas no coincide con el índice del vídeo.|Frame count does not match the video index.|Le nombre d’images ne correspond pas à l’index vidéo.
-Explícame paso a paso lo que se demuestra en el vídeo. Identifica las piezas, acciones y resultados que se puedan comprobar y señala los pasos que faltan.|Explain step by step what the video demonstrates. Identify the parts, actions and observable results, and flag missing steps.|Explique-moi étape par étape la démonstration. Identifie les éléments, les actions et les résultats observables, puis signale les étapes manquantes.
-Quiero reproducir el funcionamiento que se muestra. Describe el flujo, sus estados o etapas, qué hace falta y cómo comprobar que el resultado se comporta igual.|I want to recreate the workflow shown. Describe the sequence, its states or stages, what is needed and how to verify the result.|Je veux reproduire le fonctionnement montré. Décris le déroulement, ses états ou étapes, les prérequis et la manière de vérifier le résultat.
+Explícame paso a paso lo que se demuestra en el vídeo. Identifica las piezas, acciones y resultados que se puedan comprobar y señala los pasos que faltan.|Walk me through the process. For each step, tell me what changes and point to the frame that shows it.|Explique-moi étape par étape la démonstration. Identifie les éléments, les actions et les résultats observables, puis signale les étapes manquantes.
+Quiero reproducir el funcionamiento que se muestra. Describe el flujo, sus estados o etapas, qué hace falta y cómo comprobar que el resultado se comporta igual.|Help me recreate this workflow. List what I need, what happens at each step and how to check the result.|Je veux reproduire le fonctionnement montré. Décris le déroulement, ses états ou étapes, les prérequis et la manière de vérifier le résultat.
 Construye una web funcional inspirada en el diseño y el recorrido del vídeo. Usa recursos originales y conserva la jerarquía y las interacciones que se ven.|Build a functional website inspired by the design and flow in the video. Use original assets and preserve the visible hierarchy and interactions.|Crée un site fonctionnel inspiré du design et du parcours de la vidéo. Utilise des ressources originales et conserve la hiérarchie et les interactions visibles.
 FFmpeg no pudo leer el vídeo. Revisa si el formato es compatible o el archivo está dañado.|FFmpeg could not read the file. Check its format and integrity.|FFmpeg n’a pas pu lire la vidéo. Vérifiez le format et l’intégrité du fichier.
 OCR incompleto.|Incomplete OCR.|OCR incomplet.

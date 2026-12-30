@@ -2,7 +2,7 @@
 
 ## Prepare a video
 
-Drag a video into **Prepare** or select **Choose file**. The app displays the duration, resolution, frame rate and audio availability. Select a destination with **Change**. Each export creates a new folder. The source video stays intact.
+Drag a video into **Prepare** or select **Choose file**. A preview appears as soon as the app reads a frame from the video. The app displays the duration, resolution, frame rate and audio availability. Select a destination with **Change**. Each export creates a new folder. The source video stays intact.
 
 For a public link from TikTok, YouTube, Instagram or Facebook, paste the HTTPS address. Pasting starts the download. The app saves the MP4 in a platform folder under your chosen destination. Private videos, account-only posts and live streams may be unavailable.
 
@@ -33,7 +33,7 @@ Move the pointer over the timeline to preview a frame. Click to select it. Use *
 
 In **AI ZIP**, use **Remove from ZIP** or Delete to exclude a frame. Keep at least one. Use the capture picker to restore images or select several with Ctrl or Shift. Editing the selection updates the existing compact ZIP while the analysis remains open.
 
-The compact ZIP contains an AI brief, numbered JPGs, optional subtitles and a visual summary when enabled. If your assistant cannot read ZIP files, attach the brief and images separately.
+Click **Save ZIP** to export the selection. The compact ZIP contains an AI brief, numbered JPGs, optional subtitles and a visual summary when enabled. If your assistant cannot read ZIP files, attach the brief and images separately.
 
 Detailed export supports a storyboard, individual frames, full-resolution copies, a CSV index, structured JSON, a human-readable report and a prompt. Choose what to include in the ZIP. Large exports may take more time and disk space.
 
@@ -45,7 +45,7 @@ The visual model can misinterpret a change or misread a label. Treat its output 
 
 ## Updates and privacy
 
-The packaged app checks the latest stable release on GitHub at startup. Offline analysis works even when the check fails. Use **Settings → Check for updates** to check manually. Save your work before confirming an update. A compatible package replaces only the executable and its manifest. If the runtime changes, the installed edition can download a full installer in the background.
+The packaged app checks the latest stable release on GitHub at startup and every four hours. Offline analysis works even when the check fails. Use **Settings → Check for updates** to check manually. Save your work before confirming an update. A compatible package replaces only the executable and its manifest. If the runtime changes, the installed edition can download a full installer in the background.
 
 The app sends no video, audio or extracted text to GitHub. An external link is requested only when you import it. The optional model download uses Hugging Face.
 

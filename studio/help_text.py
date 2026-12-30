@@ -17,10 +17,10 @@ TEXT = {
         "Controla la separación de las muestras adicionales. Con 15 s, una toma de 40 s añade muestras a los 15 y 30 s. En el modo completo solo afecta al storyboard.",
     ),
     "en": (
-        "Capture the start and middle of each scene. An interview with three cuts has four scenes, with two samples per scene.",
+        "For a four-scene interview, this saves up to eight frames: the start and middle of each scene.",
         "Add frames after cuts and retain more detail. Use this to compare a page before and after a menu opens.",
-        "Capture at regular intervals. A 60-second video sampled every 2 seconds gives about 30 images.",
-        "Extract every frame. At 30 FPS, 10 seconds give about 300 images. Use this to study fast movement.",
+        "Choose how often to capture an image. Every 2 seconds gives about 30 images per minute.",
+        "Use this for fast motion. At 30 frames per second, a 10-second clip produces 300 images.",
         "Shorter intervals show more changes. In 10 seconds, 0.5 s gives about 20 images and 2 s gives about 5.",
         "Remove the top of each capture. For example, 10% cuts 108 pixels from a video that is 1080 pixels tall.",
         "Add the final frame of each scene to see the result of an action just before the cut.",

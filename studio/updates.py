@@ -21,7 +21,7 @@ LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
 APP = "VallsSimplifyVideoAI"
 EXE = APP + ".exe"
 MANIFEST = ".build-files.json"
-VERSION = "0.31.0"
+VERSION = "0.31.1"
 
 
 @dataclass(frozen=True)
@@ -79,7 +79,7 @@ def download(update: Update, path: Path, runner, progress):
                 raise ValueError("Unexpected update size")
             checksum.update(chunk)
             file.write(chunk)
-            progress(100 * received // update.size, "Downloading update…")
+            progress(100 * received // update.size, "Descargando actualización…")
     if received != update.size or checksum.hexdigest() != update.digest:
         raise ValueError("Update verification failed")
 

@@ -365,7 +365,7 @@ def prepare_handoff(
             shutil.rmtree(staging, ignore_errors=True)
 _GUIDANCE = {
     "en": {
-        "explain": """Explain the process in chronological order. State the goal, prerequisites, parts, tools and settings. For each step, give the action, visible outcome and timestamp. Flag missing steps and unclear values.""",
+        "explain": """Start with the goal and what I need. For each step, cite the time and image, describe the action and explain how to tell it worked. Flag any missing steps or unclear settings.""",
         "build": """Turn the demonstration into a specification. Identify inputs, stages, decisions and observable outputs, citing timestamps. For software, cover states, interactions, data and validation. Follow the existing project architecture when available. For physical processes, list materials and actions. Propose a verification procedure and flag assumptions.""",
         "web": """Build an original responsive website inspired by the sequence. Identify screens, states, layout, visual hierarchy, colors and interactions. Use original assets and configurable placeholders for personal data. Support keyboard navigation, visible focus and reduced motion. Follow the existing project architecture or supply standalone HTML, CSS and JavaScript with opening instructions.""",
     },

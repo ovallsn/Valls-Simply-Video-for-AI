@@ -35,7 +35,7 @@ from .evidence import summary_for, summary_markdown
 from .media import AnalysisError, Cancelled, Runner, Video, clock, ffmpeg_tools, local_path, probe
 from .runtime import app_icon, install_dir, tessdata, whisper_files
 from .style import STYLE
-from .workspace import SourcePanel, TimeRuler, SamplingScale
+from .workspace import SourcePanel, TimeRuler, SamplingScale, poster
 from .scrub import PreviewCache
 from .languages import LANGUAGES, translate, progress_text
 from .language_options import AUDIO_LANGUAGES, DEFAULT_OCR, OCR_LANGUAGES
@@ -79,7 +79,7 @@ def action_icon(glyph: str, primary=False, size=16) -> QIcon:
     painter = QPainter(pixmap)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.scale(size / 16, size / 16)
-    painter.setPen(QPen(QColor("#221804" if primary else "#d5d5da"), 1.4,
+    painter.setPen(QPen(QColor("#10202c" if primary else "#d5d5da"), 1.4,
                         Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
     if glyph == "info":
         painter.drawEllipse(QRectF(1, 1, 14, 14))
@@ -101,7 +101,7 @@ class SelectDelegate(QStyledItemDelegate):
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         if selected or hovered:
-            painter.setBrush(QColor("#423729" if selected else "#323338"))
+            painter.setBrush(QColor("#223a4c" if selected else "#333b42"))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.drawRoundedRect(rect, 5, 5)
         painter.setFont(option.font)
@@ -111,7 +111,7 @@ class SelectDelegate(QStyledItemDelegate):
         painter.drawText(text_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, text)
         if selected:
             x, y = round(rect.right()) - 17, round(rect.center().y())
-            painter.setPen(QPen(QColor("#f5c46b"), 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+            painter.setPen(QPen(QColor("#9bd7ff"), 1.8, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
             painter.drawLine(x - 6, y, x - 2, y + 4)
             painter.drawLine(x - 2, y + 4, x + 5, y - 4)
         painter.restore()
@@ -282,8 +282,8 @@ class FilmstripDelegate(QStyledItemDelegate):
         rect = QRectF(option.rect).adjusted(3, 3, -3, -3)
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(QPen(QColor("#f5c46b" if selected else "#323338"), 2 if selected else 1))
-        painter.setBrush(QColor("#363239" if selected else "#1c1d21"))
+        painter.setPen(QPen(QColor("#9bd7ff" if selected else "#333b42"), 2 if selected else 1))
+        painter.setBrush(QColor("#203347" if selected else "#181d22"))
         painter.drawRoundedRect(rect, 5, 5)
         area = rect.adjusted(6, 6, -6, -30)
         painter.fillRect(area, QColor("#101114"))
@@ -303,7 +303,7 @@ class FilmstripDelegate(QStyledItemDelegate):
         painter.setFont(font)
         painter.drawText(rect.adjusted(8, rect.height() - 24, -8, -4), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, clock(frame.time))
         if model.draft and frame.index in model.draft.pinned_frames:
-            painter.setBrush(QColor("#f5c46b"))
+            painter.setBrush(QColor("#9bd7ff"))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.drawEllipse(QRectF(rect.right() - 19, rect.bottom() - 18, 9, 9))
         painter.restore()
@@ -392,7 +392,7 @@ class Monitor(QWidget):
                           width * target.width(), height * target.height())
             painter.setPen(QPen(QColor("#182521"), 3))
             painter.drawRoundedRect(rect, 5, 5)
-            painter.setPen(QPen(QColor("#f5c46b"), 1.3))
+            painter.setPen(QPen(QColor("#9bd7ff"), 1.3))
             painter.drawRoundedRect(rect, 5, 5)
 
 
@@ -475,7 +475,7 @@ class ExportDialog(QDialog):
 class Window(QMainWindow):
     def __init__(self, source: Path | None = None):
         super().__init__()
-        self.setWindowTitle(APP_TITLE)
+        self.setWindowTitle(f"{APP_TITLE} · {updates.VERSION}")
         self.setMinimumSize(820, 600)
         self.resize(1410, 860)
         self.setAcceptDrops(True)
@@ -496,6 +496,7 @@ class Window(QMainWindow):
         self.cache.failed.connect(self.scrub_error)
         self.goal_purpose: str | None = None
         self.goal_edits: dict[str, str] = {}
+        self.poster_job = None
         self.update_check = None
         self.pending_update = None
         self.closing = False
@@ -511,6 +512,9 @@ class Window(QMainWindow):
             QTimer.singleShot(0, lambda: self.load_video(source))
         if getattr(sys, "frozen", False):
             QTimer.singleShot(1000, self.check_updates)
+            self.release_timer = QTimer(self)
+            self.release_timer.timeout.connect(self.check_updates)
+            self.release_timer.start(4 * 60 * 60 * 1000)
 
     def build(self):
         base = QWidget()
@@ -603,6 +607,8 @@ class Window(QMainWindow):
             for i, source in enumerate(sources):
                 menu.setItemText(i, self.t(source) if menu not in (self.audio_language, self.ocr_language) or i == 0 or (menu is self.ocr_language and i == 1) else source)
         self.update_navigation()
+        if self.pending_update:
+            self.update_notice.setText(self.t("Actualizar a {}").format(self.pending_update.version))
         for control in self.mode_group.buttons():
             control.setToolTip(control.text())
         self.timeline.setTabText(0, self.t("Capturas"))
@@ -674,7 +680,7 @@ class Window(QMainWindow):
             layout.setSpacing(8)
 
             columns = QHBoxLayout()
-            columns.setSpacing(18)
+            columns.setSpacing(12)
             layout.addLayout(columns, 1)
             scroll.setWidget(content)
             return scroll, columns
@@ -713,10 +719,10 @@ class Window(QMainWindow):
         self.controls, setup_columns = page()
         self.controls.widget().layout().setContentsMargins(24, 20, 24, 20)
         self.setup_columns = setup_columns
-        panel = surface(setup_columns, "Importar vídeo", "", 1)
+        panel = surface(setup_columns, "Importar vídeo", "", 6)
         output_column = QVBoxLayout()
-        output_column.setSpacing(0)
-        setup_columns.addLayout(output_column, 1)
+        output_column.setSpacing(12)
+        setup_columns.addLayout(output_column, 5)
         group = surface(output_column, "Objetivo de la IA", "")
         delivery = surface(output_column, "Preparar entrega", "")
         self.detail_panel = surface(output_column, "Ajustes de análisis", "")
@@ -749,12 +755,12 @@ class Window(QMainWindow):
         self.drop = SourcePanel()
         self.drop.setMinimumHeight(200)
         zone = QVBoxLayout(self.drop)
-        zone.setContentsMargins(20, 20, 20, 20)
+        zone.setContentsMargins(12, 12, 12, 12)
         zone.setSpacing(8)
         self.upload_mark = QLabel()
         self.upload_mark.setPixmap(action_icon("upload", size=36).pixmap(36, 36))
         zone.addStretch()
-        zone.addWidget(self.drop.preview, 4)
+        zone.addWidget(self.drop.preview, 6)
         zone.addWidget(self.upload_mark, 0, Qt.AlignmentFlag.AlignHCenter)
         self.source_name = label("Arrastra tu vídeo", "sourceTitle", True)
         self.source_name.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -808,12 +814,11 @@ class Window(QMainWindow):
         summary_row.addWidget(self.settings_summary, 1)
         self.edit_settings = button("Editar ajustes", lambda: self.set_page(1), "subtle", "settings")
         summary_row.addWidget(self.edit_settings)
-        panel.addWidget(summary)
 
         panel = options_panel
         self.mode_group = QButtonGroup(self)
         modes = QVBoxLayout()
-        modes.setSpacing(10)
+        modes.setSpacing(6)
         for i, key in enumerate(MODES):
             choice = button(MODES[key], self.mode_changed, "mode")
             choice.setProperty("mode", key)
@@ -822,6 +827,8 @@ class Window(QMainWindow):
             choice.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
             self.mode_group.addButton(choice, i)
             help_row(modes, choice, key)
+            choice.setIcon(action_icon(("review", "prepare", "settings", "expand")[i]))
+            choice.setIconSize(QSize(18, 18))
         selected_mode = self.settings.value("extraction", "fixed", str)
         self.mode_group.button(list(MODES).index(selected_mode) if selected_mode in MODES else 2).setChecked(True)
         panel.addLayout(modes)
@@ -954,7 +961,7 @@ class Window(QMainWindow):
         panel.addSpacing(12)
         self.automatic_summary = QCheckBox("Resumen automático")
         self.automatic_summary.setVisible(summary_available())
-        self.automatic_summary.setToolTip("Qwen3-VL-4B · GPU / CPU · [?]")
+        self.automatic_summary.setToolTip("Resume los cambios visibles y relaciona cada tramo con sus imágenes.")
         self.automatic_summary.setChecked(summary_available() and self.settings.value("automatic_summary", False, bool))
         self.automatic_summary.toggled.connect(lambda value: self.settings.setValue("automatic_summary", value))
         panel.addWidget(self.automatic_summary)
@@ -964,7 +971,7 @@ class Window(QMainWindow):
         panel.addWidget(self.model_download)
         self.visual_model = QCheckBox("Descripciones de un modelo visual local")
         self.visual_model.setVisible(model_folder() is not None)
-        self.visual_model.setToolTip("SmolVLM2 · GPU / CPU · [?]")
+        self.visual_model.setToolTip("Sugiere una descripción para cada imagen. Puedes editarla antes de exportar.")
         panel.addWidget(self.visual_model)
         self.vision_controls = QWidget()
         vision = QVBoxLayout(self.vision_controls)
@@ -997,14 +1004,19 @@ class Window(QMainWindow):
         self.visual_model.setDisabled(self.automatic_summary.isChecked())
         self.tool_detail = label("", "muted", True)
         panel.addWidget(self.tool_detail)
-        self.update_button = button("Check for updates", lambda: self.check_updates(True))
+        self.update_button = button("Buscar actualizaciones", lambda: self.check_updates(True), "subtle")
         self.update_button.setVisible(getattr(sys, "frozen", False))
-        panel.addWidget(self.update_button)
+        self.update_button.setToolTip(f"Valls Simplify Video AI {updates.VERSION}")
         panel.addWidget(label("El texto visible y la voz se procesan en este equipo.", "muted", True))
         panel.addStretch()
+        update_row = QHBoxLayout()
+        version = label(f"v{updates.VERSION}", "detail")
+        update_row.addWidget(version)
+        update_row.addStretch()
+        update_row.addWidget(self.update_button)
+        panel.addLayout(update_row)
         self.goal_heading = group.itemAt(0).widget()
         self.goal_hint = label("", "muted", True)
-        group.addWidget(self.goal_hint)
         self.brief_purpose = Select()
         self.brief_purpose.setAccessibleName("Objetivo del brief")
         for purpose, title in PURPOSES.items():
@@ -1013,14 +1025,18 @@ class Window(QMainWindow):
         self.brief_purpose.setCurrentIndex(max(0, selected))
         group.addWidget(self.brief_purpose)
         self.brief_goal = QPlainTextEdit(objectName="briefGoal")
-        self.brief_goal.setMinimumHeight(100)
+        self.brief_goal.setMinimumHeight(110)
         self.brief_goal.setAccessibleName("Qué quieres conseguir con este vídeo")
         self.brief_goal.setPlaceholderText("Edita el objetivo si lo necesitas")
         self.brief_goal.textChanged.connect(self.goal_text_changed)
         group.addWidget(self.brief_goal, 1)
+        self.brief_goal.setMaximumHeight(180)
         self.goal_length = label("", "detail")
         self.goal_length.setAlignment(Qt.AlignmentFlag.AlignRight)
-        group.addWidget(self.goal_length)
+        hint_row = QHBoxLayout()
+        hint_row.addWidget(self.goal_hint, 1)
+        hint_row.addWidget(self.goal_length)
+        group.addLayout(hint_row)
 
         self.output_profile = Select()
         self.output_profile.setAccessibleName("Formato de salida")
@@ -1055,6 +1071,7 @@ class Window(QMainWindow):
         delivery.addLayout(automation)
         self.delivery_hint = label("", "muted", True)
         delivery.addWidget(self.delivery_hint)
+        delivery.addWidget(summary)
         self.auto_analyze.toggled.connect(self.update_guidance)
         self.auto_save.toggled.connect(self.update_guidance)
         self.show_output()
@@ -1082,9 +1099,7 @@ class Window(QMainWindow):
         split.setChildrenCollapsible(False)
         self.review = QSplitter(Qt.Orientation.Horizontal)
         self.review.setChildrenCollapsible(False)
-        self.review.setHandleWidth(6)
-        self.scene_model = FrameModel(self)
-        self.scene_source = None
+        self.review.setHandleWidth(10)
         self.monitor = Monitor()
         self.monitor.setMinimumWidth(315)
         self.review.addWidget(self.monitor)
@@ -1167,7 +1182,7 @@ class Window(QMainWindow):
         self.filmstrip.setResizeMode(QListView.ResizeMode.Adjust)
         self.filmstrip.setLayoutMode(QListView.LayoutMode.Batched)
         self.filmstrip.setUniformItemSizes(True)
-        self.filmstrip.setGridSize(QSize(146, 114))
+        self.filmstrip.setGridSize(QSize(156, 114))
         self.filmstrip.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.filmstrip.setHorizontalScrollMode(QListView.ScrollMode.ScrollPerPixel)
         self.filmstrip.setItemDelegate(FilmstripDelegate(self.filmstrip))
@@ -1203,7 +1218,7 @@ class Window(QMainWindow):
         self.ruler.hover.connect(self.hover_time)
         self.ruler.leave.connect(self.leave_time)
         self.ruler.step.connect(self.step_time)
-        self.ruler.setToolTip("Click · ← → · + ZIP")
+        self.ruler.setToolTip("Mueve el cursor para ver el vídeo. Haz clic para fijar el instante.")
         split.insertWidget(1, self.ruler)
         split.addWidget(self.timeline)
         split.setSizes([565, 36, 155])
@@ -1303,7 +1318,9 @@ class Window(QMainWindow):
         if len(text) > 450:
             self.brief_goal.setPlainText(text[:450])
             self.brief_goal.moveCursor(QTextCursor.MoveOperation.End)
-        self.goal_length.setText(f"{len(self.brief_goal.toPlainText())} / 450")
+        length = len(self.brief_goal.toPlainText())
+        self.goal_length.setText(f"{length} / 450")
+        self.goal_length.setVisible(length > 350)
 
     def purpose_changed(self):
         purpose = self.brief_purpose.currentData()
@@ -1334,9 +1351,7 @@ class Window(QMainWindow):
         if not self.video:
             hint = "Elige el objetivo antes de pegar el enlace. La descarga empieza al pegarlo." if automatic else "La descarga empieza al pegar el enlace."
             self.video_detail.setText("TikTok, YouTube, Instagram, Facebook · " + self.t(hint))
-        if not self.video:
-            goal = "Elige qué quieres que haga la IA con el vídeo. Puedes editar el texto."
-        elif automatic and not self.draft:
+        if self.video and automatic and not self.draft:
             goal = "Selecciona un objetivo para empezar. Para usar el actual, pulsa Analizar vídeo."
         else:
             goal = "Edita el objetivo si lo necesitas"
@@ -1465,8 +1480,8 @@ class Window(QMainWindow):
             items.append(f"≤ {self.max_edge.currentData()} px")
         if self.ocr.isChecked():
             items.append("OCR: " + self.ocr_language.currentText())
-        if self.audio_applicable() and self.transcript.isChecked():
-            items.append("audio")
+        if self.audio_applicable() and self.transcript.isChecked() and (not self.video or self.video.audio):
+            items.append(self.t("Transcribir el audio"))
         self.settings_summary.setText(" · ".join(items))
         self.update_package()
 
@@ -1622,6 +1637,12 @@ class Window(QMainWindow):
         self.last_export = None
         self.set_page(0)
         self.show_video_details(video)
+        if self.poster_job:
+            self.poster_job.runner.cancel()
+        job = Job(lambda runner, _: poster(video, runner), self)
+        self.poster_job = job
+        job.finished.connect(lambda: self.show_poster(job))
+        job.start()
         self.scenes.setRange(0, 0)
         self.refresh_table()
         self.update_tools()
@@ -1635,10 +1656,18 @@ class Window(QMainWindow):
         else:
             self.status("Pulsa Analizar vídeo para empezar.")
 
+    def show_poster(self, job):
+        job.deleteLater()
+        if job is self.poster_job:
+            self.poster_job = None
+            if job.result and not self.draft and not self.closing:
+                self.drop.set_preview(job.result)
+
     def show_video_details(self, video: Video):
         self.drop.set_source(video.path)
-        self.select_button.setObjectName("secondary")
+        self.select_button.setObjectName("subtle")
         self.select_button.setIcon(action_icon("open"))
+        self.select_button.setText(self.t("Cambiar vídeo"))
         self.select_button.style().polish(self.select_button)
         self.upload_mark.hide()
         self.formats.hide()
@@ -1650,7 +1679,7 @@ class Window(QMainWindow):
         width, height = video.display_size
         audio = self.t("Con audio" if video.audio else "Sin audio")
         fps = f"{video.fps:.3f} FPS" if video.fps else self.t("FPS desconocido")
-        self.video_detail.setText(f"{video.format} · {video.codec} · {audio}")
+        self.video_detail.setText(f"{video.path.suffix.lstrip('.').upper()} · {video.codec.upper()} · {audio}")
         self.metadata.show()
         for value, text in zip(self.readouts, (clock(video.duration), f"{width} × {height}", fps)):
             value.setText(text)
@@ -1760,13 +1789,6 @@ class Window(QMainWindow):
     def refresh_table(self, index: int | None = None):
         if self.draft:
             draft = self.draft
-            if self.scene_model.draft is not draft or self.scene_source != len(draft.frames):
-                self.scene_source = len(draft.frames)
-                representatives = []
-                for frame in draft.frames:
-                    if not representatives or representatives[-1].scene != frame.scene:
-                        representatives.append(frame)
-                self.scene_model.show_scene(representatives, draft=draft)
             self.model.show_scene(draft.frames, self.scenes.value(), draft.excluded_frames, draft)
             self.refresh_count()
             row = bisect_left(draft.frames, index, key=lambda frame: frame.index) - self.model.first if index is not None else 0
@@ -1778,7 +1800,6 @@ class Window(QMainWindow):
             else:
                 self.preview()
         else:
-            self.scene_model.show_scene([])
             self.model.show_scene([])
             self.frame_summary.setText(self.t("Sin fotogramas"))
             self.preview()
@@ -1982,7 +2003,10 @@ class Window(QMainWindow):
             count = len(draft.frames) - len(draft.excluded_frames)
             skipped = " · " + self.t("{} vacías omitidas").format(draft.removed_blank) if draft.removed_blank else ""
             self.update_package()
-            self.frame_summary.setText(f"{clock(draft.video.duration)}   /   {len(draft.scenes)} {self.t('Escenas')}   /   " + self.t("{} capturas").format(count) + skipped)
+            scenes = len(draft.scenes)
+            scene_label = self.t("Escena" if scenes == 1 else "Escenas")
+            frame_count = self.t("1 captura") if count == 1 else self.t("{} capturas").format(count)
+            self.frame_summary.setText(f"{clock(draft.video.duration)}   ·   {scenes} {scene_label}   ·   {frame_count}{skipped}")
 
     def selected_frame(self) -> Frame | None:
         row = self.table.currentIndex().row()
@@ -2172,7 +2196,7 @@ class Window(QMainWindow):
             return
         self.arrange_review()
         compact = self.height() < 710
-        grid = QSize(116, 83) if compact else QSize(146, 114)
+        grid = QSize(116, 83) if compact else QSize(156, 114)
         self.filmstrip.setGridSize(grid)
         self.zip_strip.setGridSize(grid)
         self.timeline.setMaximumHeight(120 if compact else 167)
@@ -2398,7 +2422,7 @@ class Window(QMainWindow):
         job = Job(lambda *_: updates.check(), self)
         self.update_check = job
         self.update_button.setEnabled(False)
-        self.update_button.setText("Checking for updates…")
+        self.update_button.setText(self.t("Buscando actualizaciones…"))
         job.finished.connect(lambda: self.checked_updates(job, manual))
         job.start()
 
@@ -2406,33 +2430,33 @@ class Window(QMainWindow):
         self.update_check = None
         job.deleteLater()
         self.update_button.setEnabled(True)
-        self.update_button.setText("Check for updates")
+        self.update_button.setText(self.t("Buscar actualizaciones"))
         if self.closing:
             return
         if job.error:
             if manual:
-                self.status("Unable to check for updates. Please try again later.", "warning")
+                self.status("No se pudo consultar GitHub. Inténtalo más tarde.", "warning")
         elif job.result:
             self.pending_update = job.result
-            self.update_notice.setText("Update to " + job.result.version)
+            self.update_notice.setText(self.t("Actualizar a {}").format(job.result.version))
             self.update_notice.show()
             if manual:
                 self.offer_update()
         elif manual:
-            self.status("You have the latest version.", "success")
+            self.status("Ya tienes la última versión.", "success")
 
     def offer_update(self):
         update = self.pending_update
         if not update or self.job or self.zip_job:
             return
         if self.draft and not self.exported:
-            self.status("Save your analysis before updating.", "warning")
+            self.status("Guarda el análisis antes de actualizar.", "warning")
             return
-        message = (f"Download version {update.version} ({update.size / 1e6:.1f} MB) from GitHub? "
-                   "The app will close and restart after verification.")
-        if QMessageBox.question(self, "Update", message) == QMessageBox.StandardButton.Yes:
+        message = self.t("¿Descargar la versión {} ({} MB) de GitHub? La aplicación se reiniciará tras verificarla.")
+        message = message.format(update.version, f"{update.size / 1e6:.1f}")
+        if QMessageBox.question(self, self.t("Actualizar"), message) == QMessageBox.StandardButton.Yes:
             self.start(lambda runner, progress: updates.stage(update, runner, progress),
-                       self.install_update, "Downloading update…")
+                       self.install_update, "Descargando actualización…")
 
     def install_update(self, package):
         if self.closing:
@@ -2519,6 +2543,9 @@ class Window(QMainWindow):
 
     def closeEvent(self, event):
         self.zip_pending = False
+        if self.poster_job:
+            self.poster_job.runner.cancel()
+            self.poster_job.wait()
         if self.update_check:
             self.update_check.wait()
         if self.zip_job:
@@ -2569,10 +2596,10 @@ def main():
 def apply_theme(app: QApplication):
     palette = QPalette()
     for role, value in (
-        (QPalette.ColorRole.Window, "#111215"), (QPalette.ColorRole.WindowText, "#eef2f5"),
-        (QPalette.ColorRole.Base, "#121317"), (QPalette.ColorRole.Text, "#eef2f5"),
-        (QPalette.ColorRole.Button, "#27282e"), (QPalette.ColorRole.ButtonText, "#eef2f5"),
-        (QPalette.ColorRole.Highlight, "#674a20"), (QPalette.ColorRole.HighlightedText, "#ffffff"),
+        (QPalette.ColorRole.Window, "#101214"), (QPalette.ColorRole.WindowText, "#eef2f5"),
+        (QPalette.ColorRole.Base, "#12171c"), (QPalette.ColorRole.Text, "#eef2f5"),
+        (QPalette.ColorRole.Button, "#262d34"), (QPalette.ColorRole.ButtonText, "#eef2f5"),
+        (QPalette.ColorRole.Highlight, "#265375"), (QPalette.ColorRole.HighlightedText, "#ffffff"),
         (QPalette.ColorRole.PlaceholderText, "#96969e"),
     ):
         palette.setColor(role, QColor(value))
