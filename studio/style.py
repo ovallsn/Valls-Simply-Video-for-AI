@@ -141,6 +141,11 @@ QProgressBar { min-height: 3px; max-height: 3px; border: 0; background: #2b2b2f;
 QProgressBar::chunk { background: #9bd7ff; }
 QDialog#updateDialog { background: #191d21; }
 QDialog#updateDialog QLabel#workTitle { font-size: 24px; }
+QDialog#updateDialog QFrame#releaseRow { background: #12171c; border-radius: 6px; min-height: 44px; }
+QDialog#updateDialog QLabel#currentVersion, QDialog#updateDialog QLabel#nextVersion {
+  font-family: Consolas; font-size: 19px; color: #b7c1cc;
+}
+QDialog#updateDialog QLabel#nextVersion { font-weight: 600; color: #9bd7ff; }
 QDialog#updateDialog QLabel#muted, QDialog#updateDialog QLabel#fileName { font-size: 16px; }
 QDialog#updateDialog QLabel#readout { font-size: 20px; }
 QDialog#updateDialog QPushButton { font-size: 16px; min-height: 30px; padding: 8px 20px; }

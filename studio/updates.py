@@ -22,7 +22,7 @@ LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
 APP = "VallsSimplifyVideoAI"
 EXE = APP + ".exe"
 MANIFEST = ".build-files.json"
-VERSION = "0.31.8"
+VERSION = "0.31.9"
 
 
 @dataclass(frozen=True)
@@ -157,6 +157,25 @@ def replace_when_unlocked(source: Path, destination: Path):
             time.sleep(.25)
 
 
+def install_executable(source: Path, destination: Path):
+    """A mapped Windows image can be readable even when its name cannot be moved."""
+    try:
+        os.replace(source, destination)
+    except PermissionError:
+        if destination.exists():
+            replace_when_unlocked(source, destination)
+            return
+        # Exclusive creation keeps a concurrently restored executable intact.
+        with source.open("rb") as original:
+            copy = destination.open("xb")
+            try:
+                with copy:
+                    shutil.copyfileobj(original, copy)
+            except OSError:
+                destination.unlink(missing_ok=True)
+                raise
+
+
 def replace_files(root: Path, version: str, checksum: str):
     package = root / ".update.zip"
     with package.open("rb") as file:
@@ -180,9 +199,14 @@ def replace_files(root: Path, version: str, checksum: str):
         backup = root / ".previous.exe"
         if backup.exists():
             with backup.open("rb") as saved, executable.open("rb") as current_file:
-                if hashlib.file_digest(saved, "sha256").digest() != hashlib.file_digest(current_file, "sha256").digest():
+                duplicate = hashlib.file_digest(saved, "sha256").digest() == hashlib.file_digest(current_file, "sha256").digest()
+            if duplicate:
+                backup.unlink()
+            else:
+                # A previous failed update can leave a different recovery copy.
+                backup = root / ".rollback.exe"
+                if backup.exists():
                     raise FileExistsError("A previous update needs recovery.")
-            backup.unlink()
         candidate = root / ".candidate.exe"
         (stage / EXE).rename(candidate)
         try:
@@ -191,18 +215,24 @@ def replace_files(root: Path, version: str, checksum: str):
             # Windows may allow renaming a mapped executable but deny overwriting it.
             replace_when_unlocked(executable, backup)
             try:
-                replace_when_unlocked(candidate, executable)
+                install_executable(candidate, executable)
                 os.replace(stage / MANIFEST, root / MANIFEST)
             except Exception:
-                replace_when_unlocked(backup, executable)
+                install_executable(backup, executable)
                 raise
             try:
                 backup.unlink(missing_ok=True)
             except PermissionError:
-                # A mapped copy can still be in use after the new version is installed.
-                backup.rename(root / ".retired.exe")
+                # Cleanup must not turn a committed update into a failed installation.
+                try:
+                    backup.rename(root / ".retired.exe")
+                except OSError:
+                    pass
         finally:
-            candidate.unlink(missing_ok=True)
+            try:
+                candidate.unlink(missing_ok=True)
+            except PermissionError:
+                pass
 
 
 def apply(version: str, checksum: str, parent: str):
@@ -215,9 +245,20 @@ def apply(version: str, checksum: str, parent: str):
         import ctypes
         ctypes.windll.user32.MessageBoxW(None, f"Update failed. {error}", APP, 0x10)
     finally:
-        (root / ".update.zip").unlink(missing_ok=True)
-        if not executable.exists() and (root / ".previous.exe").is_file():
-            (root / ".previous.exe").rename(executable)
-        if executable.is_file():
-            subprocess.Popen([str(executable)], cwd=root,
-                             env={**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"})
+        try:
+            (root / ".update.zip").unlink(missing_ok=True)
+        except OSError:
+            pass
+        try:
+            if not executable.exists():
+                for name in (".rollback.exe", ".previous.exe"):
+                    backup = root / name
+                    if backup.is_file():
+                        install_executable(backup, executable)
+                        break
+            if executable.is_file():
+                subprocess.Popen([str(executable)], cwd=root,
+                                 env={**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"})
+        except OSError as error:
+            import ctypes
+            ctypes.windll.user32.MessageBoxW(None, f"Could not restart the app. {error}", APP, 0x10)

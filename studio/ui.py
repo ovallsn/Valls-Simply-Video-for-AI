@@ -55,6 +55,9 @@ def label(text: str, style: str = "", wrap=False) -> QLabel:
 
 def action_icon(glyph: str, primary=False, size=16) -> QIcon:
     paths = {
+        "forward": (((2, 8), (14, 8)), ((9, 3), (14, 8), (9, 13))),
+        "download": (((2, 10), (2, 14), (14, 14), (14, 10)), ((8, 2), (8, 10)),
+                     ((4, 6), (8, 10), (12, 6))),
         "info": (((8, 7), (8, 11)), ((8, 4.5), (8, 4.6))),
         "prepare": (((2, 4), (14, 4), (14, 13), (2, 13), (2, 4)), ((5, 2), (11, 2)),
                     ((7, 6), (11, 8.5), (7, 11), (7, 6))),
@@ -408,13 +411,33 @@ class UpdateDialog(QDialog):
         self.update_info = update
         self.downloading = False
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(36, 30, 36, 28)
-        layout.setSpacing(16)
-        self.heading = label(parent.t("Versión {} disponible").format(update.version), "workTitle", True)
-        layout.addWidget(self.heading)
-        versions = f"v{updates.VERSION} → v{update.version}"
-        self.details = label(f"{versions}   ·   GitHub   ·   {update.size / 1e6:.1f} MB", "fileName")
-        layout.addWidget(self.details)
+        layout.setContentsMargins(36, 24, 36, 24)
+        layout.setSpacing(12)
+        self.heading = label(parent.t("Actualización disponible"), "workTitle", True)
+        header = QHBoxLayout()
+        header.addWidget(self.heading, 1)
+        self.details = label("", "fileName")
+        self.details.hide()
+        header.addWidget(self.details)
+        layout.addLayout(header)
+        self.release_row = QFrame(objectName="releaseRow")
+        row = QHBoxLayout(self.release_row)
+        row.setContentsMargins(16, 0, 16, 0)
+        row.setSpacing(12)
+        row.addWidget(label(f"v{updates.VERSION}", "currentVersion"))
+        arrow = QLabel()
+        arrow.setPixmap(action_icon("forward", size=20).pixmap(20, 20))
+        row.addWidget(arrow)
+        target = label(f"v{update.version}", "nextVersion")
+        target.setAccessibleName(parent.t("Versión {} disponible").format(update.version))
+        row.addWidget(target)
+        row.addStretch()
+        row.addWidget(label("GitHub", "muted"))
+        download = QLabel()
+        download.setPixmap(action_icon("download", size=18).pixmap(18, 18))
+        row.addWidget(download)
+        row.addWidget(label(f"{update.size / 1e6:.1f} MB", "fileName"))
+        layout.addWidget(self.release_row)
         self.note = label(parent.t("La aplicación se reiniciará tras verificar la descarga."), "muted", True)
         layout.addWidget(self.note)
         self.progress = QProgressBar()
@@ -429,7 +452,6 @@ class UpdateDialog(QDialog):
         self.percent = label("0 %", "percent")
         self.eta_label = label(parent.t("Tiempo restante"), "muted", True)
         self.eta = label("", "readout")
-        self.eta.setAccessibleName(self.eta_label.text())
         row.addWidget(self.percent)
         row.addStretch()
         row.addWidget(self.eta_label)
@@ -443,7 +465,7 @@ class UpdateDialog(QDialog):
         self.confirm = button(parent.t("Actualizar ahora"), self.begin, "primary")
         actions.addWidget(self.later)
         actions.addWidget(self.confirm)
-        layout.addSpacing(6)
+        layout.addSpacing(4)
         layout.addLayout(actions)
         self.transfer.connect(self.show_transfer)
 
@@ -454,6 +476,8 @@ class UpdateDialog(QDialog):
         self.later.setFocus()
         self.heading.setText(self.parent().t("Descargando actualización…"))
         self.note.hide()
+        self.release_row.hide()
+        self.details.show()
         self.metrics.show()
         self.progress.show()
         self.show_transfer(0, -1)
@@ -474,7 +498,9 @@ class UpdateDialog(QDialog):
             self.eta.clear()
             self.note.show()
         else:
-            self.eta.setText("—" if remaining < 0 else f"≈ {remaining // 60:02d}:{remaining % 60:02d}")
+            estimate = "—" if remaining < 0 else f"≈ {remaining // 60:02d}:{remaining % 60:02d}"
+            self.eta.setText(estimate)
+            self.eta.setAccessibleName(f"{self.eta_label.text()} {estimate}")
 
     def reject(self):
         if self.downloading:

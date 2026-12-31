@@ -72,6 +72,15 @@ class UpdatesTest(unittest.TestCase):
             original(source, target)
             self.assertEqual(target.read_bytes(), b"new")
 
+    def test_recover_when_windows_denies_rename(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            backup = root / ".previous.exe"
+            backup.write_bytes(b"verified old executable")
+            with patch.object(updates.os, "replace", side_effect=PermissionError):
+                updates.install_executable(backup, root / updates.EXE)
+            self.assertEqual((root / updates.EXE).read_bytes(), backup.read_bytes())
+
     def test_rollback_and_success(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -104,7 +113,7 @@ class UpdatesTest(unittest.TestCase):
                         raise PermissionError("locked candidate")
                     move(src, dest)
 
-                with patch.object(updates, "replace_when_unlocked", side_effect=fail_candidate):
+                with patch.object(updates, "install_executable", side_effect=fail_candidate):
                     with self.assertRaises(PermissionError):
                         updates.replace_files(root, "0.32.0", digest)
                 self.assertEqual(exe.read_bytes(), b"old")
@@ -122,6 +131,9 @@ class UpdatesTest(unittest.TestCase):
                         updates.replace_files(root, "0.32.0", digest)
                 self.assertEqual(exe.read_bytes(), b"old")
                 self.assertFalse((root / ".previous.exe").exists())
+                (root / ".previous.exe").write_bytes(b"older")
                 updates.replace_files(root, "0.32.0", digest)
+                self.assertEqual((root / ".previous.exe").read_bytes(), b"older")
+                self.assertFalse((root / ".rollback.exe").exists())
                 self.assertEqual(exe.read_bytes(), b"new")
                 self.assertEqual(json.loads(manifest.read_text())["version"], "0.32.0")
