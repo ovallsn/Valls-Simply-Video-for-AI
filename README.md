@@ -25,7 +25,7 @@ In the 16-second pottery example above, a frame every two seconds captures all e
 1. Download the [Windows installer](https://github.com/ovallsn/Valls-Simply-Video-for-AI/releases/download/v0.31.7/VallsSimplifyVideoAI-0.31.7-Setup-x64.exe) for 64-bit Windows 10 or 11. The installer is unsigned, so Windows may display a warning.
 2. Open **Valls Simplify Video AI** from the Start menu. Drag in a local video or paste a public TikTok, YouTube, Instagram or Facebook link.
 3. Choose an AI task such as **Explain the steps**. Turn off **Save when done** if you want to review the images first. Click **Analyze video**.
-4. Scrub the timeline in **Review**. Add or remove frames and click **Save ZIP**. Share `PAQUETE_PARA_IA.zip` with your assistant. If it cannot read ZIP files, attach `00_BRIEF.md` and the JPGs.
+4. Scrub the timeline in **Review**. Add or remove frames and click **Save ZIP**. Share `PAQUETE_PARA_IA.zip` with your assistant and say “Read 00_BRIEF.md, inspect the numbered images and carry out the goal.” If it cannot open ZIP files, attach `00_BRIEF.md` and the JPGs instead.
 
 <details>
 <summary>See the preparation and settings screens</summary>
@@ -52,7 +52,7 @@ Version 0.31.7 checks GitHub at startup and every four hours. When a new release
 
 | File | Purpose |
 | --- | --- |
-| `00_BRIEF.md` | Your task, instructions and timestamped references to the images. |
+| `00_BRIEF.md` | Your goal, instructions and a timeline linking each image to available notes, visible text, speech and local model descriptions. |
 | `01_captura_…jpg` and subsequent images | Selected frames in chronological order. |
 | `transcript.txt` and `transcript.srt` | Transcription and subtitles when speech recognition is enabled. |
 | `summary.md` | A scene-by-scene interpretation when the visual model is enabled. |

@@ -152,6 +152,38 @@ class VideoPipelineTest(unittest.TestCase):
             self.assertEqual(len([n for n in archive.namelist() if n.endswith(".jpg")]), len(draft.times))
             self.assertIn("Frase de prueba", archive.read("00_BRIEF.md").decode())
 
+    def test_brief_keeps_user_goal_and_separates_evidence(self):
+        from studio.analysis import Frame, SceneSummary, Draft, Options
+        from studio.handoff import make_brief
+
+        draft = Draft(self.output, self.video, Options(), [0., 1., 2.], [])
+        first = Frame(0, 1, 0., "start", "Tab\nsite.example/path\nMenu", [
+            TextLine("Tab", (0., 0., .2, .03), 95),
+            TextLine("site.example/path", (0., .04, .2, .03), 95),
+            TextLine("Menu", (0., .14, .2, .03), 95),
+        ])
+        last = Frame(2, 1, 2., "end", "Total 45", [TextLine("Total 45", (0., .5, .2, .1), 35, True)])
+        entries = [(first, "01.jpg"), (last, "02.jpg")]
+        draft.summaries = [SceneSummary(1, (0, 2), "Menu opens | review")]
+        goal = "Explain just the navigation."
+        brief = make_brief(draft, entries, BriefRequest("web", goal, language="en"))
+        self.assertIn(goal, brief)
+        self.assertNotIn("Build an original", brief)
+        self.assertNotIn("site.example", brief)
+        self.assertIn("Menu opens &#124; review", brief)
+        self.assertIn("Total 45 [?]", brief)
+        self.assertIn("01.jpg", next(row for row in brief.splitlines() if "Menu opens" in row))
+        self.assertNotIn("Menu opens", make_brief(draft, entries[1:], BriefRequest()))
+        transcript = draft.folder / "transcript"
+        transcript.mkdir()
+        (transcript / "transcript.srt").write_text(
+            "1\n00:00:00,500 --> 00:00:01,500\nBetween images\n", encoding="utf-8")
+        brief = make_brief(draft, entries, BriefRequest())
+        row = next(row for row in brief.splitlines() if "Between images" in row)
+        self.assertNotIn(".jpg", row)
+        self.assertEqual(brief.count("Between images"), 1)
+        self.assertIn("site.example/path", brief)
+
     def test_visual_gpu_selection_and_cpu_fallback(self):
         from unittest.mock import patch
         from studio.vision import run_model

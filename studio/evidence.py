@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import html
+import re
 from bisect import bisect_left
 from collections import defaultdict
 
@@ -46,52 +47,82 @@ def summary_markdown(summary: dict, language: str) -> str:
     return "\n\n".join(parts)
 
 
-def timeline(entries: list[tuple[Frame, str]], segments: list[dict], language: str) -> str:
-    """Attach each utterance once to the nearest image, keeping its own timestamps."""
+def visible_text(frame: Frame, *, web: bool) -> str:
+    """Discard recognizable browser chrome in the web brief only."""
+    uncertain = {line.text for line in frame.text_lines if line.uncertain}
+    toolbar = set()
+    if web:
+        top = [line.text for line in frame.text_lines if line.box[1] + line.box[3] <= .10]
+        # A site header alone is not evidence that the browser toolbar is visible.
+        if any(re.fullmatch(r"(?:https?://)?[a-z0-9.-]+[.][a-z]{2,}/[^ ]*", line, re.I) for line in top):
+            toolbar.update(top)
+    lines = {}
+    for raw in frame.ocr.splitlines():
+        line = raw.strip()
+        if not line or raw in toolbar:
+            continue
+        lines[line] = line + " [?]" if raw in uncertain else line
+    return " · ".join(lines.values())
+
+
+def timeline(entries: list[tuple[Frame, str]], segments: list[dict], language: str, *,
+             sections: list[dict] | None = None, web: bool = False) -> str:
+    """Link speech only to a frame inside its interval. Keep gaps on their own rows."""
     def t(key):
         return report(language, key)
 
     times = [frame.time for frame, _ in entries]
     spoken = defaultdict(list)
+    gaps = defaultdict(list)
     for segment in segments:
-        if not times:
-            break
         start = seconds(segment["start"])
         end = seconds(segment["end"])
-        position = min(bisect_left(times, start), len(times) - 1)
-        if position and abs(times[position - 1] - start) < abs(times[position] - start):
-            position -= 1
-        if times[position] < start and position + 1 < len(times) and times[position + 1] < end:
-            position += 1
-        spoken[position].append(f"{segment['start']}–{segment['end']} · {cell(segment['text'])}")
+        position = bisect_left(times, start)
+        span = f"{segment['start']}–{segment['end']}"
+        words = cell(segment["text"])
+        if position < len(times) and times[position] < end:
+            spoken[position].append(f"{span} · {words}")
+        else:
+            gaps[position].append(f"| — | {span} | — | **{t('Audio del vídeo')}** · {words} |")
+
+    descriptions = defaultdict(list)
+    for section in sections or []:
+        names = section["images"]
+        span = section["start"]
+        if section["end"] != span:
+            span += " – " + section["end"]
+        descriptions[(names[0], section["start"])].append(f"**Qwen3-VL-4B · {span}** · {cell(section['text'])}")
 
     columns = ["Escena", "Tiempo", "Capturas", "Evidencia"]
     rows = ["| " + " | ".join(t(key) for key in columns) + " |", "| --- | --- | --- | --- |"]
-    previous = None
+    previous = ""
     for i, (frame, name) in enumerate(entries):
+        rows.extend(gaps[i])
         evidence = []
         if frame.visual_note:
             evidence.append(f"**{t('Nota del usuario')}** · {cell(frame.visual_note)}")
-        if frame.ocr and frame.ocr != previous:
-            uncertain = {line.text for line in frame.text_lines if line.uncertain}
-            lines = dict.fromkeys(line + " [?]" if line in uncertain else line for line in frame.ocr.splitlines())
-            evidence.append(f"**{t('OCR orientativo')}** · {cell(' · '.join(lines))}")
-            previous = frame.ocr
+        evidence.extend(descriptions.get((name, clock(frame.time)), []))
+        text = visible_text(frame, web=web)
+        if text and text != previous:
+            evidence.append(f"**{t('OCR orientativo')}** · {cell(text)}")
+        previous = text
         if i in spoken:
             evidence.append(f"**{t('Audio del vídeo')}** · " + "<br>".join(spoken[i]))
         content = "<br>".join(evidence) or "—"
         rows.append(f"| {frame.scene:04} | {clock(frame.time)} | {cell(name)} | {content} |")
+    rows.extend(gaps[len(entries)])
     return "\n".join(rows)
 
 
-def anchors(entries: list[tuple[Frame, str]], limit: int = 120) -> list[tuple[Frame, str]]:
+def anchors(entries: list[tuple[Frame, str]], limit: int = 120, *, sections=()) -> list[tuple[Frame, str]]:
     """Keep the text guide readable for long videos while retaining every image in the ZIP."""
     if len(entries) <= limit:
         return entries
     indices = {round(i * (len(entries) - 1) / (limit - 1)) for i in range(limit)}
+    starts = {section["start"] for section in sections}
     previous_scene = None
     for i, (frame, _) in enumerate(entries):
-        if frame.ocr or frame.visual_note or frame.scene != previous_scene:
+        if frame.ocr or frame.visual_note or frame.scene != previous_scene or clock(frame.time) in starts:
             indices.add(i)
         previous_scene = frame.scene
     return [entries[i] for i in sorted(indices)]
