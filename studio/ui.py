@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
 from .analysis import Draft, Frame, MODES, ROLES, Options, TextLine, add_frame, analyze, estimate_bytes, nearest, recognize
 from .export import ExportOptions, export
 from .download import download_video, video_link
-from .handoff import DEFAULT_GOALS, MAX_CAPTURES, PURPOSES, BriefRequest, SavedPackage, HANDOFF_ZIP, prepare_handoff, select_captures
+from .handoff import DEFAULT_GOALS, MAX_CAPTURES, PURPOSES, BriefRequest, SavedPackage, prepare_handoff, select_captures
 from .help_text import settings_help
 from . import updates
 from .vision import model_folder, suggest
@@ -1300,7 +1300,7 @@ class Window(QMainWindow):
         self.zip_strip.clicked.connect(self.inspect_zip)
         self.zip_strip.activated.connect(self.inspect_zip)
         self.timeline.addTab(self.zip_strip, "ZIP para IA")
-        self.timeline.setTabToolTip(2, "PAQUETE_PARA_IA.zip")
+        self.timeline.setTabToolTip(2, "00_BRIEF.md + 01_IMAGES")
         self.timeline.currentChanged.connect(self.refresh_zip)
         self.timeline.currentChanged.connect(self.update_actions)
         self.timeline.setMinimumHeight(108)
@@ -2375,7 +2375,7 @@ class Window(QMainWindow):
 
     def open_folder(self):
         if self.exported:
-            self.open_path(self.exported)
+            self.open_path(self.exported.parent if self.saved_package else self.exported)
 
     def open_path(self, path: Path):
         if not path.exists() or not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
@@ -2413,15 +2413,15 @@ class Window(QMainWindow):
             message = "Carpeta y ZIP listos para ChatGPT y Codex" if options is None else "Exportación completada"
             if options is None:
                 files = self.saved_package.files
-                size = files[HANDOFF_ZIP][1]
+                size = files[self.saved_package.archive.name][1]
                 count = sum(name.endswith(".jpg") for name in files)
                 size_text = bytes_label(size) if size < 1024**2 else f"{size / 1024**2:.2f} MiB"
                 message = f"{self.t('ZIP actualizado' if previous else 'ZIP para IA')}  ·  {self.t('{} capturas').format(count)}  ·  {size_text}"
-            archive = HANDOFF_ZIP if options is None else "package.zip"
-            if (path / archive).is_file():
-                message = f"{self.t(message)}  ·  {archive}"
+            archive = self.saved_package.archive if options is None else path / "package.zip"
+            if archive.is_file():
+                message = f"{self.t(message)}  ·  {archive.name}"
             self.status(message, "success")
-            self.folder_button.setToolTip(str(path))
+            self.folder_button.setToolTip(str(archive if options is None else path))
 
         def work(runner, progress):
             if options is None:

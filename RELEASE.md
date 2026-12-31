@@ -1,13 +1,9 @@
-# Valls Simply Video for AI 0.31.7
+# Valls Simply Video for AI 0.31.8
 
-The wider update dialog shows the current and new versions, the download size and the source. During the download, it shows the percentage, bytes received and estimated time remaining. You can cancel before the restart. Download speed and Windows file locks can affect the total time.
+The compact export contains two items. Read `00_BRIEF.md` for the goal, timed evidence and available speech. Use `01_IMAGES/` for the numbered frames. Share the matching ZIP next to the folder or attach the brief and images separately.
 
-Open 0.31.6 and choose **Update now** to download the update and restart the app.
+The brief links model descriptions to the frames they cover. Speech that falls between exported frames keeps its own time range. Web design briefs omit audio and filter detected browser controls from the text index. Detailed export still supports standalone reports and subtitles.
 
-The updater now moves the previous executable aside before installing the verified replacement. If installation fails, it restores the previous executable. This change applies to updates started from 0.31.7.
-
-The four sampling buttons in **Settings** now have a continuous border on every side. Quick, Web design, Fixed interval and All frames keep the same dimensions when hovered, focused or selected. A blue outline marks the active mode.
-
-If an earlier update failed, close the app and run the full installer once. For a first installation or to repair the updater in 0.31.0 or 0.31.1, use **VallsSimplifyVideoAI-0.31.7-Setup-x64.exe**. The installer is unsigned and supports 64-bit Windows 10 and 11.
+Open 0.31.7 and choose **Update now**. The app verifies the download and restarts. For a new installation, use **VallsSimplifyVideoAI-0.31.8-Setup-x64.exe**. The unsigned installer supports 64-bit Windows 10 and 11.
 
 The update ZIP is for the in-app updater. SHA256SUMS.txt lists checksums. FFmpeg-fuentes.zip contains the FFmpeg sources and build recipe.

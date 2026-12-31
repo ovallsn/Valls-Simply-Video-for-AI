@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFont
 from studio.analysis import Options, TextLine, add_frame, analyze, blank_screen, flag_disagreements
 from studio.download import convert_to_mp4, video_link
 from studio.export import ExportOptions, export
-from studio.handoff import DEFAULT_GOALS, HANDOFF_ZIP, MAX_CAPTURES, BriefRequest, SavedPackage, prepare_handoff, select_captures
+from studio.handoff import DEFAULT_GOALS, IMAGES, MAX_CAPTURES, BriefRequest, SavedPackage, prepare_handoff, select_captures
 from studio.scrub import decode_block
 from studio.media import AnalysisError, Cancelled, Runner, ffmpeg_tools, probe
 
@@ -148,7 +148,7 @@ class VideoPipelineTest(unittest.TestCase):
             self.assertIn("Texto de prueba", row)
             self.assertIn("Comparación de pantallas", row)
         folder = prepare_handoff(draft, self.output, self.runner, silent)
-        with ZipFile(folder / HANDOFF_ZIP) as archive:
+        with ZipFile(folder.with_suffix(".zip")) as archive:
             self.assertEqual(len([n for n in archive.namelist() if n.endswith(".jpg")]), len(draft.times))
             self.assertIn("Frase de prueba", archive.read("00_BRIEF.md").decode())
 
@@ -231,11 +231,12 @@ class VideoPipelineTest(unittest.TestCase):
                 self.assertIn(b"Section 0", archive.read(name))
         draft.excluded_frames.add(draft.frames[0].index)
         folder = prepare_handoff(draft, self.output, self.runner, silent)
-        with ZipFile(folder / HANDOFF_ZIP) as archive:
-            for name in ("00_BRIEF.md", "summary.md"):
-                self.assertNotIn(b"PRIVATE_AUDIO_SUMMARY", archive.read(name))
-                self.assertNotIn(b"Section 0", archive.read(name))
-                self.assertIn(b"Section 1", archive.read(name))
+        with ZipFile(folder.with_suffix(".zip")) as archive:
+            brief = archive.read("00_BRIEF.md")
+            self.assertNotIn(b"PRIVATE_AUDIO_SUMMARY", brief)
+            self.assertNotIn(b"Section 0", brief)
+            self.assertIn(b"Section 1", brief)
+            self.assertNotIn("summary.md", archive.namelist())
 
     def test_custom_resolution_count_and_zip_limit(self):
         opts = Options(mode="fixed", sample_count=9, max_edge=160, zip_limit=3, ocr=False, transcript=False)
@@ -248,7 +249,7 @@ class VideoPipelineTest(unittest.TestCase):
         draft.frames[0].visual_suggestion = "Unconfirmed description"
         draft.frames[0].visual_note = "Confirmed description"
         folder = prepare_handoff(draft, self.output, self.runner, silent)
-        with ZipFile(folder / HANDOFF_ZIP) as archive:
+        with ZipFile(folder.with_suffix(".zip")) as archive:
             self.assertLessEqual(sum(name.endswith(".jpg") for name in archive.namelist()), 3)
             self.assertNotIn(b"Unconfirmed description", archive.read("00_BRIEF.md"))
             self.assertIn(b"Confirmed description", archive.read("00_BRIEF.md"))
@@ -299,7 +300,7 @@ class VideoPipelineTest(unittest.TestCase):
             draft.pinned_frames.add(index)
         draft.excluded_frames.add(14)
         folder = prepare_handoff(draft, self.output, self.runner, silent)
-        with ZipFile(folder / HANDOFF_ZIP) as archive:
+        with ZipFile(folder.with_suffix(".zip")) as archive:
             jpgs = [name for name in archive.namelist() if name.endswith(".jpg")]
             self.assertEqual(len(jpgs), 10)
             for frame in draft.frames:
@@ -314,19 +315,28 @@ class VideoPipelineTest(unittest.TestCase):
         folder = prepare_handoff(draft, self.output, self.runner, silent)
         draft.zip_selection = {draft.frames[0].index, draft.frames[-1].index}
         saved = SavedPackage.record(folder)
-        before = {f.name: f.read_bytes() for f in folder.iterdir()}
+        before = {f: f.read_bytes() for f in folder.rglob("*") if f.is_file()}
+        before[saved.archive] = saved.archive.read_bytes()
         with patch("studio.handoff.os.replace", side_effect=PermissionError):
             with self.assertRaises(PermissionError):
                 prepare_handoff(draft, self.output, self.runner, silent, previous=saved)
-        self.assertEqual(before, {f.name: f.read_bytes() for f in folder.iterdir()})
+        self.assertEqual(before, {f: f.read_bytes() for f in before})
         updated = prepare_handoff(draft, self.output, self.runner, silent, previous=saved)
         self.assertEqual(folder, updated)
-        with ZipFile(folder / HANDOFF_ZIP) as archive:
+        with ZipFile(folder.with_suffix(".zip")) as archive:
             jpgs = [name for name in archive.namelist() if name.endswith(".jpg")]
             self.assertEqual(len(jpgs), 2)
-            self.assertEqual(set(archive.namelist()), {f.name for f in folder.iterdir()} - {HANDOFF_ZIP})
+            self.assertEqual(set(archive.namelist()), {f.relative_to(folder).as_posix()
+                                                      for f in folder.rglob("*") if f.is_file()})
             for name in jpgs:
                 self.assertIn(name, archive.read("00_BRIEF.md").decode())
+        saved = SavedPackage.record(folder)
+        extra = folder / IMAGES / "private.txt"
+        extra.write_text("Personal", encoding="utf-8")
+        with self.assertRaises(AnalysisError):
+            prepare_handoff(draft, self.output, self.runner, silent, previous=saved)
+        self.assertEqual(extra.read_text(encoding="utf-8"), "Personal")
+        extra.unlink()
         (folder / "00_BRIEF.md").write_text("Edited", encoding="utf-8")
         with self.assertRaises(AnalysisError):
             prepare_handoff(draft, self.output, self.runner, silent, previous=saved)
@@ -429,17 +439,18 @@ class VideoPipelineTest(unittest.TestCase):
         self.assertIn("especificación", brief)
         self.assertIn("## Audio del vídeo", brief)
         self.assertIn("video test", brief.lower())
-        with ZipFile(reference / HANDOFF_ZIP) as archive:
+        with ZipFile(reference.with_suffix(".zip")) as archive:
             self.assertIsNone(archive.testzip())
-            self.assertIn("video test", archive.read("transcript.txt").decode().lower())
-            self.assertEqual(archive.read("transcript.srt"), (reference / "transcript.srt").read_bytes())
+            self.assertNotIn("transcript.txt", archive.namelist())
+            self.assertNotIn("transcript.srt", archive.namelist())
+            self.assertIn("video test", archive.read("00_BRIEF.md").decode().lower())
             self.assertEqual(archive.read("00_BRIEF.md"), (reference / "00_BRIEF.md").read_bytes())
         web = prepare_handoff(draft, self.output, self.runner, silent, BriefRequest("web"))
         web_brief = (web / "00_BRIEF.md").read_text(encoding="utf-8")
         self.assertIn("HTML, CSS y JavaScript", web_brief)
         self.assertIn(DEFAULT_GOALS["web"], web_brief)
         self.assertNotIn("## Audio del vídeo", web_brief)
-        with ZipFile(web / HANDOFF_ZIP) as archive:
+        with ZipFile(web.with_suffix(".zip")) as archive:
             self.assertNotIn("transcript.txt", archive.namelist())
             self.assertNotIn("transcript.srt", archive.namelist())
 
@@ -480,9 +491,8 @@ class VideoPipelineTest(unittest.TestCase):
         for time in (0.25, 0.375, 0.625):
             add_frame(draft, time, self.ffmpeg, self.runner, silent)
         folder = prepare_handoff(draft, self.output, self.runner, silent)
-        files = list(folder.iterdir())
-        shots = sorted(folder.glob("*.jpg"))
-        self.assertEqual(len(files), 2 + len(shots))
+        shots = sorted((folder / IMAGES).glob("*.jpg"))
+        self.assertEqual({f.name for f in folder.iterdir()}, {"00_BRIEF.md", IMAGES})
         self.assertTrue(1 <= len(shots) <= MAX_CAPTURES)
         self.assertTrue(any("00-00-00.125" in file.name for file in shots))
         self.assertFalse(any("00-00-03.538" in file.name for file in shots))
@@ -492,11 +502,11 @@ class VideoPipelineTest(unittest.TestCase):
         self.assertIn("enumera los pasos en orden", brief)
         self.assertNotIn("HTML, CSS", brief)
         self.assertTrue(all(file.name in brief for file in shots))
-        with ZipFile(folder / HANDOFF_ZIP) as archive:
+        with ZipFile(folder.with_suffix(".zip")) as archive:
             self.assertIsNone(archive.testzip())
-            self.assertEqual(set(archive.namelist()), {"00_BRIEF.md", *(file.name for file in shots)})
+            self.assertEqual(set(archive.namelist()), {"00_BRIEF.md", *(f"{IMAGES}/{file.name}" for file in shots)})
             for file in shots:
-                self.assertEqual(archive.read(file.name), file.read_bytes())
+                self.assertEqual(archive.read(f"{IMAGES}/{file.name}"), file.read_bytes())
 
 
 if __name__ == "__main__":

@@ -22,7 +22,7 @@ LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
 APP = "VallsSimplifyVideoAI"
 EXE = APP + ".exe"
 MANIFEST = ".build-files.json"
-VERSION = "0.31.7"
+VERSION = "0.31.8"
 
 
 @dataclass(frozen=True)

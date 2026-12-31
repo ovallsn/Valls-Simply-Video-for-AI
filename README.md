@@ -7,7 +7,7 @@
 <p align="center">Turn a video into a ZIP of timestamped images, a transcript and a prompt for ChatGPT, Codex or another AI assistant.</p>
 
 <p align="center">
-  <strong><a href="https://github.com/ovallsn/Valls-Simply-Video-for-AI/releases/download/v0.31.7/VallsSimplifyVideoAI-0.31.7-Setup-x64.exe">Download for Windows</a></strong>
+  <strong><a href="https://github.com/ovallsn/Valls-Simply-Video-for-AI/releases/download/v0.31.8/VallsSimplifyVideoAI-0.31.8-Setup-x64.exe">Download for Windows</a></strong>
   · <a href="https://github.com/ovallsn/Valls-Simply-Video-for-AI/releases/latest">Latest release</a>
   · <a href="docs/GUIDE.md">User guide</a>
 </p>
@@ -22,10 +22,10 @@ In the 16-second pottery example above, a frame every two seconds captures all e
 
 ## Get started
 
-1. Download the [Windows installer](https://github.com/ovallsn/Valls-Simply-Video-for-AI/releases/download/v0.31.7/VallsSimplifyVideoAI-0.31.7-Setup-x64.exe) for 64-bit Windows 10 or 11. The installer is unsigned, so Windows may display a warning.
+1. Download the [Windows installer](https://github.com/ovallsn/Valls-Simply-Video-for-AI/releases/download/v0.31.8/VallsSimplifyVideoAI-0.31.8-Setup-x64.exe) for 64-bit Windows 10 or 11. The installer is unsigned, so Windows may display a warning.
 2. Open **Valls Simplify Video AI** from the Start menu. Drag in a local video or paste a public TikTok, YouTube, Instagram or Facebook link.
 3. Choose an AI task such as **Explain the steps**. Turn off **Save when done** if you want to review the images first. Click **Analyze video**.
-4. Scrub the timeline in **Review**. Add or remove frames and click **Save ZIP**. Share `PAQUETE_PARA_IA.zip` with your assistant and say “Read 00_BRIEF.md, inspect the numbered images and carry out the goal.” If it cannot open ZIP files, attach `00_BRIEF.md` and the JPGs instead.
+4. Scrub the timeline in **Review**. Add or remove frames and click **Save ZIP**. Share the ZIP next to the output folder with your assistant and say “Read 00_BRIEF.md, inspect the numbered images and carry out the goal.” If it cannot open ZIP files, attach `00_BRIEF.md` and the JPGs instead.
 
 <details>
 <summary>See the preparation and settings screens</summary>
@@ -46,16 +46,16 @@ Choose scene sampling, web design, a fixed interval or every frame. Set the imag
 
 ## Updates
 
-Version 0.31.7 checks GitHub at startup and every four hours. When a new release is available, choose **Update now** or **Later**. You can also use **Settings → Check for updates**. Choose **Update to…** to see the download size and confirm. The dialog shows download progress and an estimated time remaining. The app verifies the SHA-256 digest, closes and restarts. Code-only releases use a smaller package when installed dependencies match. A release with new dependencies may require the full package, downloaded inside the app. If you use 0.31.0 or 0.31.1, update with the full 0.31.7 installer once to replace the old updater.
+Version 0.31.8 checks GitHub at startup and every four hours. When a new release is available, choose **Update now** or **Later**. You can also use **Settings → Check for updates**. Choose **Update to…** to see the download size and confirm. The dialog shows download progress and an estimated time remaining. The app verifies the SHA-256 digest, closes and restarts. Code-only releases use a smaller package when installed dependencies match. A release with new dependencies may require the full package, downloaded inside the app. If you use 0.31.0 or 0.31.1, update with the full 0.31.8 installer once to replace the old updater.
 
 ## What is in the ZIP?
 
 | File | Purpose |
 | --- | --- |
 | `00_BRIEF.md` | Your goal, instructions and a timeline linking each image to available notes, visible text, speech and local model descriptions. |
-| `01_captura_…jpg` and subsequent images | Selected frames in chronological order. |
-| `transcript.txt` and `transcript.srt` | Transcription and subtitles when speech recognition is enabled. |
-| `summary.md` | A scene-by-scene interpretation when the visual model is enabled. |
+| `01_IMAGES/` | Numbered JPGs in chronological order. |
+
+The folder and the matching ZIP contain these same two items. The brief includes the available transcript and visual descriptions. Web design briefs omit audio.
 
 Detailed export also includes a storyboard, a CSV index and a JSON report. See the [user guide](docs/GUIDE.md) for all export options.
 
