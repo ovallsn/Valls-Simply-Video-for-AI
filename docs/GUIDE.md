@@ -17,11 +17,11 @@ Choose **Folder for ChatGPT and Codex** for a compact ZIP or **Detailed export**
 | Fixed interval | Sample every 0.5 to 5 seconds or specify a target count. The app uses real frames and retains their timestamps. |
 | All frames | Export every decoded frame. Check the estimated count and storage requirement first. |
 
-A shorter interval captures more changes but produces more images. The preview scale shows a ten-second sample. In **Settings**, use the information icons to see examples.
+Quick, Web design and Fixed interval can add frames immediately before and after a small change within a shot. An exact target count disables this extra sampling. A shorter interval captures more changes but produces more images. The preview scale shows a ten-second sample. In **Settings**, use the information icons to see examples.
 
 ## Text and audio
 
-Enable **Recognize text (OCR)** to read on-screen text. Automatic language detection uses a sample of the video. If the language is unclear, select a specific OCR model. Compare small numbers and labels with the image before relying on them.
+Enable **Recognize text (OCR)** to read on-screen text. Automatic language detection uses a sample of the video. If the language is unclear, select a specific OCR model. The app checks small digits and uncertain text in enlarged crops. It compares nearby frames when the same region stays visually similar. A [?] marks a reading or a potential conflict with a literal claim in a local model description.
 
 Enable **Transcribe audio** to generate timestamped text and subtitles. Whisper uses the first audio track. You can detect the language automatically or select it manually. The app disables transcription when the video has no audio.
 
@@ -31,9 +31,13 @@ The top language selector controls the interface and generated report headings. 
 
 Move the pointer over the timeline to preview a frame. Click to select it. Use **Add to ZIP** to include the visible frame or **Add by time** to choose a timestamp. Select a frame to inspect its text, highlight recognized regions or add a description.
 
+When **Review uncertainties** appears, open it to see the affected frames. Click the preview to enlarge it. Edit the text or description and choose **Confirm and continue**. Confirmed edits refresh the saved compact ZIP with the same images. Closing the dialog leaves unconfirmed items for later.
+
 In **AI ZIP**, use **Remove from ZIP** or Delete to exclude a frame. Keep at least one. Use the capture picker to restore images or select several with Ctrl or Shift. Editing the selection updates the existing compact ZIP while the analysis remains open.
 
-Click **Save ZIP** to export the selection. The compact folder contains only `00_BRIEF.md` and `01_IMAGES/`. The app saves a ZIP with the same contents next to the folder. The brief includes available speech and visual descriptions. Ask your assistant to follow the goal in `00_BRIEF.md` and inspect the numbered images. If it cannot read ZIP files, attach that file and the JPGs. The brief includes the available transcript with timestamps. A dash in the image column means the speech falls between exported frames. Web design briefs omit audio and filter detected browser controls from the text index. The original images retain the full view.
+Click **Save ZIP** to export the selection. The compact folder contains only `00_BRIEF.md` and `01_IMAGES/`. The app saves a ZIP with the same contents next to the folder. The brief includes available speech and visual descriptions. Choose **Copy message** to put the saved goal and instructions on the clipboard. Paste the message into your AI assistant and attach the ZIP. If it cannot read ZIP files, attach that file and the JPGs. The brief includes the available transcript with timestamps. A dash in the image column means the speech falls between exported frames. Web design briefs omit audio and filter detected browser controls from the text index. The original images retain the full view.
+
+To change the goal later, choose **Open analysis** on the initial screen. Select the compact folder containing the brief and images, choose a task and click **Save ZIP**. The app creates a new folder and ZIP using the same images. The original video can be offline. If the previous brief omitted audio, the new brief cannot recover it.
 
 Detailed export supports a storyboard, individual frames, full-resolution copies, a CSV index, structured JSON, a human-readable report and a prompt. Choose what to include in the ZIP. Large exports may take more time and disk space.
 

@@ -309,6 +309,17 @@ Construye una web funcional inspirada en el diseño y el recorrido del vídeo. U
 FFmpeg no pudo leer el vídeo. Revisa si el formato es compatible o el archivo está dañado.|FFmpeg could not read the file. Check its format and integrity.|FFmpeg n’a pas pu lire la vidéo. Vérifiez le format et l’intégrité du fichier.
 OCR incompleto.|Incomplete OCR.|OCR incomplet.
 Transcripción incompleta.|Incomplete transcription.|Transcription incomplète.
+Abrir análisis…|Open analysis…|Ouvrir une analyse…
+Copiar mensaje|Copy message|Copier le message
+Mensaje copiado|Message copied|Message copié
+Revisar dudas|Review uncertainties|Vérifier les incertitudes
+Confirmar y continuar|Confirm and continue|Confirmer et continuer
+Texto revisado|Reviewed text|Texte vérifié
+[?] Comprueba la lectura o la descripción en la imagen indicada.|[?] Check the text or description against the indicated image.|[?] Vérifiez le texte ou la description sur l’image indiquée.
+Selecciona la carpeta que contiene 00_BRIEF.md y 01_IMAGES.|Select the folder containing 00_BRIEF.md and 01_IMAGES.|Sélectionnez le dossier contenant 00_BRIEF.md et 01_IMAGES.
+Las imágenes de la carpeta no coinciden con el brief.|The images in this folder do not match the brief.|Les images du dossier ne correspondent pas au brief.
+El brief es demasiado grande.|The brief is too large.|Le brief est trop volumineux.
+Lee 00_BRIEF.md y consulta las imágenes de 01_IMAGES en orden. Cita las capturas y sus tiempos. Señala las dudas sin inventar detalles.|Read 00_BRIEF.md and inspect the images in 01_IMAGES in order. Cite the frames and timestamps. Flag any uncertainty and avoid guessing.|Lisez 00_BRIEF.md et consultez les images de 01_IMAGES dans l’ordre. Citez les images et leurs horodatages. Signalez les incertitudes sans inventer de détails.
 """
 _TRANSLATIONS = {key: {"en": en, "fr": fr} for key, en, fr in
                  (line.replace(r"\n", "\n").split("|") for line in _CATALOG.splitlines() if line)}
@@ -323,7 +334,9 @@ def catalog(language: str) -> dict[str, str]:
 
 
 def translate(language: str, source: str) -> str:
-    return catalog(language).get(source, _TRANSLATIONS.get(source, {}).get(language, source))
+    translated = _TRANSLATIONS.get(source, {})
+    fallback = translated.get("en", source) if language not in ("es", "en", "fr") else source
+    return catalog(language).get(source, translated.get(language, fallback))
 
 
 def progress_text(language: str, message: str) -> str:

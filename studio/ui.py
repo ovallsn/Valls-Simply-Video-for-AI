@@ -18,7 +18,7 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QColor, QDesktopServices, QIcon, QImageReader, QKeySequence, QPainter, QPalette, QPen, QPixmap, QShortcut, QTextCursor
 from PySide6.QtWidgets import (
     QApplication, QBoxLayout, QButtonGroup, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog,
-    QFrame, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit, QListView, QMainWindow,
+    QFrame, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit, QListView, QListWidget, QMainWindow,
     QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSizePolicy, QSlider, QSpinBox, QSplitter, QStackedWidget,
     QStyledItemDelegate, QStyle, QTableView, QTabWidget, QVBoxLayout, QWidget,
 )
@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
 from .analysis import Draft, Frame, MODES, ROLES, Options, TextLine, add_frame, analyze, estimate_bytes, nearest, recognize
 from .export import ExportOptions, export
 from .download import download_video, video_link
-from .handoff import DEFAULT_GOALS, MAX_CAPTURES, PURPOSES, BriefRequest, SavedPackage, prepare_handoff, select_captures
+from .handoff import DEFAULT_GOALS, MAX_CAPTURES, PURPOSES, BriefRequest, SavedPackage, prepare_handoff, select_captures, copy_message, reopen_package
 from .help_text import settings_help
 from . import updates
 from .vision import model_folder, suggest
@@ -602,6 +602,7 @@ class Window(QMainWindow):
         self.zip_pending = False
         self.exported: Path | None = None
         self.saved_package: SavedPackage | None = None
+        self.saved_request: BriefRequest | None = None
         self.stale: list[Path] = []
         self.scrub_index = None
         self.fixed_index = None
@@ -1253,6 +1254,8 @@ class Window(QMainWindow):
         self.suggestion.setTextFormat(Qt.TextFormat.PlainText)
         self.suggestion.hide()
         details.addWidget(self.suggestion)
+        self.doubts_button = button("Revisar dudas", self.review_doubts, "secondary")
+        details.addWidget(self.doubts_button)
         self.summary_button = button("Resumen automático", self.show_summary, "subtle")
         self.summary_button.hide()
         details.addWidget(self.summary_button)
@@ -1388,6 +1391,10 @@ class Window(QMainWindow):
         self.status_source = self.status_label.text()
         self.status_label.setMinimumWidth(150)
         row.addWidget(self.status_label, 1)
+        self.reopen_button = button("Abrir análisis…", self.reopen_analysis, "subtle", "open")
+        self.copy_brief_button = button("Copiar mensaje", self.copy_brief, "secondary", "copy")
+        row.addWidget(self.reopen_button)
+        row.addWidget(self.copy_brief_button)
         self.folder_button = button("Abrir resultado", self.open_folder, "secondary", "open")
         self.cancel_button = button("Cancelar", self.cancel)
         self.analyze_button = button("Analizar vídeo", self.analyze, "primary", "play")
@@ -2146,7 +2153,7 @@ class Window(QMainWindow):
             self.ruler.update()
             self.frame_detail.setToolTip(detail)
             self.monitor.show_image(self.draft.image(frame), f"{self.t('Escena')} {frame.scene}, {clock(frame.time)}")
-            uncertain = {line.text for line in frame.text_lines if line.uncertain}
+            uncertain = {line.text for line in frame.text_lines if line.uncertain or frame.model_conflict}
             self.ocr_text.setPlainText("\n".join(
                 line + " [?]" if line in uncertain else line for line in frame.ocr.splitlines()))
             code = self.draft.detected_language or self.draft.ocr_model
@@ -2220,6 +2227,113 @@ class Window(QMainWindow):
     def toggle_automatic_summary(self, enabled):
         if enabled:
             self.visual_model.setChecked(False)
+
+    def doubtful_frames(self):
+        if not self.draft:
+            return []
+        draft = self.draft
+        selection = draft.zip_selection
+        if selection is None and self.saved_package and not self.detailed_output():
+            selection = draft.saved_indices
+        return [f for f in draft.frames if f.needs_review and f.index not in draft.excluded_frames
+                and (selection is None or f.index in selection)]
+
+    def review_doubts(self):
+        draft = self.draft
+        frames = self.doubtful_frames()
+        if not draft or not frames or self.job:
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle(self.t("Revisar dudas"))
+        dialog.resize(880, 630)
+        layout = QVBoxLayout(dialog)
+        columns = QHBoxLayout()
+        listing = QListWidget()
+        listing.setMaximumWidth(185)
+        columns.addWidget(listing)
+        preview = QLabel()
+        preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        preview.setMinimumSize(260, 220)
+        preview.setCursor(Qt.CursorShape.PointingHandCursor)
+        preview.setToolTip(self.t("Ampliar imagen"))
+
+        def enlarge(event):
+            if listing.currentRow() >= 0:
+                frame = frames[listing.currentRow()]
+                ImageDialog(dialog, draft.image(frame, full=draft.options.full), frame).exec()
+
+        preview.mousePressEvent = enlarge
+        columns.addWidget(preview, 1)
+        layout.addLayout(columns, 1)
+        text = QPlainTextEdit()
+        text.setMaximumHeight(105)
+        layout.addWidget(label(self.t("Texto visible")))
+        layout.addWidget(text)
+        description = QPlainTextEdit()
+        description.setMaximumHeight(100)
+        layout.addWidget(label(self.t("Descripción de la captura")))
+        layout.addWidget(description)
+        actions = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        actions.rejected.connect(dialog.reject)
+        confirm = actions.addButton(self.t("Confirmar y continuar"), QDialogButtonBox.ButtonRole.ActionRole)
+        layout.addWidget(actions)
+        changed = False
+
+        def show(index):
+            if index < 0:
+                return
+            frame = frames[index]
+            image = QPixmap(str(draft.image(frame)))
+            preview.setPixmap(image.scaled(560, 270, Qt.AspectRatioMode.KeepAspectRatio,
+                                           Qt.TransformationMode.SmoothTransformation))
+            text.setPlainText(frame.ocr)
+            description.setPlainText(frame.model_conflict or frame.visual_note)
+
+        def save():
+            nonlocal changed
+            index = listing.currentRow()
+            if index < 0:
+                return
+            frame = frames[index]
+            frame.correct_text(text.toPlainText())
+            if frame.model_conflict:
+                draft.summaries = [replace(section, text=description.toPlainText().strip())
+                                   if frame.index in section.indices else section for section in draft.summaries]
+                draft.summaries = [section for section in draft.summaries if section.text]
+                draft.overview = ""
+                for other in draft.frames:
+                    if other.model_conflict == frame.model_conflict and other.scene == frame.scene:
+                        other.model_conflict = ""
+                frame.model_conflict = ""
+                draft.overview_uses_audio = False
+            else:
+                frame.visual_note = description.toPlainText().strip()
+            changed = True
+            frames[:] = [f for f in frames if f.needs_review]
+            listing.clear()
+            for item in frames:
+                listing.addItem(clock(item.time))
+            if frames:
+                listing.setCurrentRow(min(index, len(frames) - 1))
+            else:
+                dialog.accept()
+
+        for frame in frames:
+            listing.addItem(clock(frame.time))
+        listing.currentRowChanged.connect(show)
+        confirm.clicked.connect(save)
+        listing.setCurrentRow(0)
+        dialog.exec()
+        dialog.deleteLater()
+        if changed:
+            self.refresh_table()
+            self.preview()
+            self.update_actions()
+            if self.saved_package and not self.detailed_output():
+                # Keep the exported images stable when a corrected line changes the OCR ranking.
+                if draft.saved_indices is not None and draft.zip_selection is None:
+                    draft.zip_selection = set(draft.saved_indices) - draft.excluded_frames
+                self.export_draft(None, self.saved_request, update=True)
 
     def show_summary(self):
         if not self.draft or not self.draft.summaries:
@@ -2401,11 +2515,59 @@ class Window(QMainWindow):
 
     def open_folder(self):
         if self.exported:
-            self.open_path(self.exported.parent if self.saved_package else self.exported)
+            self.open_path(self.exported)
 
     def open_path(self, path: Path):
         if not path.exists() or not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
             self.status("Windows no pudo abrir el archivo o la carpeta.", "error")
+
+    def copy_brief(self):
+        if self.saved_request:
+            QApplication.clipboard().setText(copy_message(self.saved_request))
+            self.status("Mensaje copiado", "success")
+
+    def reopen_analysis(self):
+        path = QFileDialog.getExistingDirectory(self, self.t("Abrir análisis…"), str(self.output))
+        if not path:
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle(self.t("Abrir análisis…"))
+        dialog.resize(560, 320)
+        layout = QVBoxLayout(dialog)
+        layout.addWidget(label(Path(path).name, "detail", True))
+        purpose = Select()
+        for key, title in PURPOSES.items():
+            purpose.addItem(self.t(title), key)
+        layout.addWidget(purpose)
+        goal = QPlainTextEdit()
+        layout.addWidget(goal)
+        purpose.currentIndexChanged.connect(lambda: goal.setPlainText(self.t(DEFAULT_GOALS[purpose.currentData()])))
+        goal.setPlainText(self.t(DEFAULT_GOALS[purpose.currentData()]))
+        actions = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel)
+        actions.rejected.connect(dialog.reject)
+        save = actions.addButton(self.t("Guardar carpeta"), QDialogButtonBox.ButtonRole.AcceptRole)
+        save.clicked.connect(dialog.accept)
+        layout.addWidget(actions)
+        if not dialog.exec():
+            dialog.deleteLater()
+            return
+        request = BriefRequest(purpose.currentData(), goal.toPlainText().strip()[:450], True, self.language)
+        dialog.deleteLater()
+        output = self.output
+
+        def work(runner, progress):
+            folder = reopen_package(Path(path), output, request, runner, progress)
+            return SavedPackage.record(folder)
+
+        def done(package):
+            self.saved_package = package
+            self.saved_request = request
+            self.exported = package.folder
+            self.last_export = None
+            self.folder_button.setToolTip(str(package.archive))
+            self.status(f"{self.t('ZIP para IA')} · {package.archive.name}", "success")
+
+        self.start(work, done, "Preparando la exportación…")
 
     def export_dialog(self):
         draft = self.draft
@@ -2433,6 +2595,7 @@ class Window(QMainWindow):
 
         def exported(result):
             path, self.saved_package = result
+            self.saved_request = request if self.saved_package else None
             self.last_export = options
             self.exported = path
             self.progress_bar.setValue(100)
@@ -2478,6 +2641,9 @@ class Window(QMainWindow):
         self.analyze_button.style().polish(self.analyze_button)
         self.export_button.setVisible(self.draft is not None and self.pages.currentIndex() == 2)
         self.export_button.setEnabled(idle and bool(self.draft and len(self.draft.frames) > len(self.draft.excluded_frames)))
+        self.reopen_button.setVisible(self.pages.currentIndex() == 0 and idle and not self.draft)
+        self.copy_brief_button.setVisible(bool(self.saved_package and self.saved_request))
+        self.copy_brief_button.setEnabled(idle)
         self.folder_button.setVisible(self.exported is not None)
         self.folder_button.setEnabled(idle and self.exported is not None)
         self.cancel_button.setVisible(not idle and not self.closing)
@@ -2530,6 +2696,10 @@ class Window(QMainWindow):
         self.describe_frame.setVisible(bool(frame and self.scrub_index is None and self.visual_model.isChecked()
                                             and not frame.visual_suggestion))
         self.describe_frame.setEnabled(idle)
+        doubts = len(self.doubtful_frames())
+        self.doubts_button.setVisible(bool(doubts))
+        self.doubts_button.setEnabled(idle)
+        self.doubts_button.setText(f"{self.t('Revisar dudas')} · {doubts}")
         self.summary_button.setVisible(bool(self.draft and self.draft.summaries))
         self.summary_button.setEnabled(idle)
 

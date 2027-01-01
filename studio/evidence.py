@@ -19,14 +19,15 @@ def cell(value: str) -> str:
 def summary_for(draft: Draft, entries: list[tuple[Frame, str]], include_audio: bool) -> dict:
     """Do not leak excluded images or audio through a generated description."""
     names = {frame.index: name for frame, name in entries}
+    conflicts = {frame.index for frame, _ in entries if frame.model_conflict}
     sections = [
         {"scene": item.scene, "start": clock(draft.times[item.indices[0]]),
          "end": clock(draft.times[item.indices[-1]]), "images": [names[i] for i in item.indices],
-         "text": item.text}
+         "text": item.text, "uncertain": bool(conflicts.intersection(item.indices))}
         for item in draft.summaries if all(i in names for i in item.indices)
     ]
     complete = len(sections) == len(draft.summaries)
-    overview = draft.overview if complete and (include_audio or not draft.overview_uses_audio) else ""
+    overview = draft.overview if not conflicts and complete and (include_audio or not draft.overview_uses_audio) else ""
     return {"overview": overview, "sections": sections}
 
 
@@ -42,14 +43,15 @@ def summary_markdown(summary: dict, language: str) -> str:
         if section["end"] != span:
             span += " – " + section["end"]
         images = " · ".join(section["images"])
+        warning = " [?]" if section.get("uncertain") else ""
         parts.append(f"**{report(language, 'Escena')} {section['scene']:04} · {span}**\n\n"
-                     f"{cell(section['text'])}\n\n{images}")
+                     f"{cell(section['text'])}{warning}\n\n{images}")
     return "\n\n".join(parts)
 
 
 def visible_text(frame: Frame, *, web: bool) -> str:
     """Discard recognizable browser chrome in the web brief only."""
-    uncertain = {line.text for line in frame.text_lines if line.uncertain}
+    uncertain = {line.text for line in frame.text_lines if line.uncertain or frame.model_conflict}
     toolbar = set()
     if web:
         top = [line.text for line in frame.text_lines if line.box[1] + line.box[3] <= .10]
@@ -91,7 +93,8 @@ def timeline(entries: list[tuple[Frame, str]], segments: list[dict], language: s
         span = section["start"]
         if section["end"] != span:
             span += " – " + section["end"]
-        descriptions[(names[0], section["start"])].append(f"**Qwen3-VL-4B · {span}** · {cell(section['text'])}")
+        warning = " [?]" if section.get("uncertain") else ""
+        descriptions[(names[0], section["start"])].append(f"**Qwen3-VL-4B · {span}** · {cell(section['text'])}{warning}")
 
     columns = ["Escena", "Tiempo", "Capturas", "Evidencia"]
     rows = ["| " + " | ".join(t(key) for key in columns) + " |", "| --- | --- | --- | --- |"]
@@ -103,8 +106,9 @@ def timeline(entries: list[tuple[Frame, str]], segments: list[dict], language: s
             evidence.append(f"**{t('Nota del usuario')}** · {cell(frame.visual_note)}")
         evidence.extend(descriptions.get((name, clock(frame.time)), []))
         text = visible_text(frame, web=web)
-        if text and text != previous:
-            evidence.append(f"**{t('OCR orientativo')}** · {cell(text)}")
+        if text and (text != previous or frame.reviewed_text or frame.needs_review):
+            source = "Texto revisado" if frame.reviewed_text else "OCR orientativo"
+            evidence.append(f"**{t(source)}** · {cell(text)}")
         previous = text
         if i in spoken:
             evidence.append(f"**{t('Audio del vídeo')}** · " + "<br>".join(spoken[i]))

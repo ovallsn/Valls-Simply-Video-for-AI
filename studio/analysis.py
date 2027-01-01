@@ -86,6 +86,18 @@ class Frame:
     visual_note: str = ""
     ocr_checked: bool = False
     visual_suggestion: str = ""
+    reviewed_text: bool = False
+    model_conflict: str = ""
+
+    @property
+    def needs_review(self) -> bool:
+        return bool(self.model_conflict or any(line.uncertain for line in self.text_lines))
+
+    def correct_text(self, text: str):
+        self.ocr = text.strip()
+        self.reviewed_text = True
+        self.text_lines = [replace(line, uncertain=False) for line in self.text_lines
+                           if line.text in self.ocr.splitlines()]
 
     @property
     def filename(self) -> str:
@@ -126,6 +138,8 @@ class Draft:
     overview: str = ""
     overview_uses_audio: bool = False
     summary_error: str = ""
+    changes: list[tuple[int, int]] = field(default_factory=list)
+    saved_indices: frozenset[int] | None = None
 
     def image(self, frame: Frame, full=False) -> Path:
         return self.folder / ("frames_full" if full else "frames") / frame.filename
@@ -210,6 +224,10 @@ def candidates(draft: Draft) -> list[Frame]:
             if scene.number not in covered:
                 index = nearest(times, (scene.start + scene.end) / 2, scene.first, scene.stop)
                 add(index, scene, "screen")
+    for before, after in draft.changes:
+        scene = draft.scenes[bisect_right(draft.scenes, before, key=lambda item: item.first) - 1]
+        add(before, scene, "screen")
+        add(after, scene, "screen")
     return sorted(selected.values(), key=lambda item: item.index)
 
 
@@ -268,6 +286,7 @@ def save_frames(
         fingerprints = []
         current_scene = 0
         previous_screen = None
+        changes = {index for pair in draft.changes for index in pair}
         blanks = set()
         if draft.options.skip_blank and draft.options.mode in {"quick", "web"} and not adding:
             for position in range(1, len(frames) + 1):
@@ -291,7 +310,7 @@ def save_frames(
                     screen = image.convert("RGB").resize((160, 90), Image.Resampling.BOX)
                 if previous_screen is not None:
                     changed = ImageChops.difference(screen, previous_screen).convert("L").histogram()
-                    if sum(changed[9:]) <= 28:
+                    if frame.index not in changes and sum(changed[9:]) <= 28:
                         draft.removed_similar += 1
                         continue
                 previous_screen = screen
@@ -426,6 +445,80 @@ def flag_disagreements(frames: list[Frame]):
                     right.text_lines[j] = replace(second, uncertain=True)
 
 
+def verify_readings(draft: Draft, frames: list[Frame], engine, runner: Runner):
+    """Compare enlarged crops only while the same content stays in the same position."""
+    flag_disagreements(frames)
+    for position, frame in enumerate(frames):
+        runner.check()
+        if frame.reviewed_text:
+            continue
+        candidates = [i for i, line in enumerate(frame.text_lines)
+                      if line.uncertain or line.confidence < 78 or any(c.isdigit() for c in line.text)]
+        if not candidates:
+            continue
+        neighbors = [other for other in frames[max(0, position - 1):position + 2]
+                     if other.scene == frame.scene and abs(frame.time - other.time) <= 2]
+        for i in candidates:
+            runner.check()
+            line = frame.text_lines[i]
+            x, y, w, h = line.box
+            if min(w, h) <= 0:
+                continue
+            votes = []
+            reference = None
+            for other in [frame, *[f for f in neighbors if f is not frame]]:
+                with Image.open(draft.image(other, full=draft.options.full)) as image:
+                    width, height = image.size
+                    box = (max(0, round((x - .1 * h) * width)), max(0, round((y - .18 * h) * height)),
+                           min(width, round((x + w + .1 * h) * width)), min(height, round((y + 1.18 * h) * height)))
+                    crop = image.crop(box).convert("L")
+                if not min(crop.size):
+                    continue
+                sample = crop.resize((96, 32), Image.Resampling.BOX)
+                if reference is None:
+                    reference = sample
+                elif ImageStat.Stat(ImageChops.difference(reference, sample)).mean[0] > 6:
+                    continue
+                factor = min(4, 1400 / crop.width, 72 / crop.height)
+                crop = ImageOps.autocontrast(crop.resize(tuple(max(1, round(d * factor)) for d in crop.size),
+                                                         Image.Resampling.LANCZOS))
+                crop = ImageOps.expand(crop, 10, fill=ImageStat.Stat(crop).median[0])
+                _, readings = read_text(engine, crop, tesserocr.PSM.SINGLE_LINE)
+                if readings and readings[0].confidence >= 75:
+                    votes.append(readings[0])
+            confirmed = [v for v in votes if v.text.casefold() == line.text.casefold()]
+            if confirmed and len(confirmed) == len(votes):
+                frame.text_lines[i] = replace(line, uncertain=False)
+            elif len(votes) > 1 and len({v.text.casefold() for v in votes}) == 1 and line.confidence < 88:
+                frame.text_lines[i] = replace(line, text=votes[0].text, confidence=min(v.confidence for v in votes),
+                                              uncertain=False)
+            elif votes or line.confidence < 78 or line.uncertain:
+                frame.text_lines[i] = replace(line, uncertain=True)
+        frame.ocr = "\n".join(line.text for line in frame.text_lines)
+
+
+def model_disagreements(draft: Draft):
+    """Compare literal claims only, never infer a conflict from a paraphrase."""
+    by_index = {frame.index: frame for frame in draft.frames}
+    for section in draft.summaries:
+        frames = [by_index[i] for i in section.indices if i in by_index]
+        text = " ".join(f.ocr for f in frames).casefold()
+        for frame in frames:
+            if frame.reviewed_text:
+                continue
+            for line in frame.text_lines:
+                numbers = re.findall(r"(?<!\w)\d+(?:[.,]\d+)?(?!\w)", line.text)
+                claims = re.findall(r"(?<!\w)\d+(?:[.,]\d+)?(?!\w)", section.text)
+                if len(numbers) == len(claims) == 1 and claims[0] not in text and numbers != claims:
+                    frame.model_conflict = section.text
+                    break
+                labels = re.findall(r'["“«]([^"”»]+)["”»]', section.text)
+                if (len(labels) == 1 and labels[0].casefold() not in text and
+                        len(frame.text_lines) == 1 and line.text.isalpha() and labels[0].isalpha()):
+                    frame.model_conflict = section.text
+                    break
+
+
 def accelerated_text(draft: Draft, frames: list[Frame], runner: Runner) -> bool:
     models = tessdata().parent / "gpu"
     if not models.is_dir() or len(frames) < 8:
@@ -455,7 +548,6 @@ def accelerated_text(draft: Draft, frames: list[Frame], runner: Runner) -> bool:
         frame.ocr_checked = True
         (draft.folder / "ocr_source" / frame.filename).unlink(missing_ok=True)
     draft.ocr_backend = "GPU · DirectML"
-    flag_disagreements(frames)
     return True
 
 
@@ -477,13 +569,12 @@ def recognize(draft: Draft, frames: list[Frame], runner: Runner, progress: Progr
             draft.ocr_status = "Faltan los datos de OCR incluidos en la aplicación"
             return
         draft.ocr_model = model
-        if model == "eng" and accelerated_text(draft, frames, runner):
-            draft.ocr_status = "Completado"
-            return
+        accelerated = model == "eng" and accelerated_text(draft, frames, runner)
         with tesserocr.PyTessBaseAPI(
             path=str(data), lang=model, psm=tesserocr.PSM.SPARSE_TEXT,
         ) as engine:
-            for i, frame in enumerate(frames, 1):
+            pending = [] if accelerated else frames
+            for i, frame in enumerate(pending, 1):
                 runner.check()
                 progress(80 + int(10 * i / len(frames)), f"Leyendo texto visible · {i:,} de {len(frames):,}")
                 source = draft.folder / "ocr_source" / frame.filename
@@ -493,7 +584,7 @@ def recognize(draft: Draft, frames: list[Frame], runner: Runner, progress: Progr
                     frame.ocr = "\n".join(line.text for line in frame.text_lines)
                     frame.ocr_checked = True
                 source.unlink(missing_ok=True)
-        flag_disagreements(frames)
+            verify_readings(draft, frames, engine, runner)
         draft.ocr_status = "Completado"
     except (ImportError, OSError, RuntimeError) as error:
         draft.ocr_status = f"OCR incompleto. {str(error)[:450]}"
@@ -566,14 +657,20 @@ def analyze(
     folder = Path(tempfile.mkdtemp(prefix=".valls-borrador-", dir=output))
     try:
         progress(3, "Detectando cortes y leyendo tiempos…")
-        times, cuts = scan(video, ffmpeg, runner, progress)
+        changes = []
+        detect = options.mode != "all" and not options.sample_count
+        times, cuts = scan(video, ffmpeg, runner, progress, changes=changes if detect else None)
         ends = [*cuts[1:], len(times)]
         scenes = [
             Scene(i, times[first], times[stop] if stop < len(times) else max(video.duration, times[-1]),
                   first, stop)
             for i, (first, stop) in enumerate(zip(cuts, ends), 1)
         ]
-        draft = Draft(folder, video, options, times, scenes)
+        draft = Draft(folder, video, options, times, scenes, changes=changes)
+        if len(changes) > max(4, options.zip_limit // 2):
+            # Bound expensive OCR and full-size extraction on long animated screens.
+            count = max(4, options.zip_limit // 2)
+            draft.changes = [changes[round(i * (len(changes) - 1) / (count - 1))] for i in range(count)]
         frames = candidates(draft)
         native = options.ocr and options.mode != "all" and max(video.display_size) > options.edge_limit
         require_space(output, estimate_bytes(video, len(frames), options.full or native, options.edge_limit))
@@ -594,6 +691,7 @@ def analyze(
         if options.automatic_summary:
             from .vision_summary import summarize
             summarize(draft, runner, progress)
+            model_disagreements(draft)
         runner.check()
         return draft
     except BaseException:

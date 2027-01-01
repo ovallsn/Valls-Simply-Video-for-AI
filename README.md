@@ -7,7 +7,7 @@
 <p align="center">Turn a video into a ZIP of timestamped images, a transcript and a prompt for ChatGPT, Codex or another AI assistant.</p>
 
 <p align="center">
-  <strong><a href="https://github.com/ovallsn/Valls-Simply-Video-for-AI/releases/download/v0.31.10/VallsSimplifyVideoAI-0.31.10-Setup-x64.exe">Download for Windows</a></strong>
+  <strong><a href="https://github.com/ovallsn/Valls-Simply-Video-for-AI/releases/download/v0.32.0/VallsSimplifyVideoAI-0.32.0-Setup-x64.exe">Download for Windows</a></strong>
   · <a href="https://github.com/ovallsn/Valls-Simply-Video-for-AI/releases/latest">Latest release</a>
   · <a href="docs/GUIDE.md">User guide</a>
 </p>
@@ -22,10 +22,13 @@ In the 16-second pottery example above, a frame every two seconds captures all e
 
 ## Get started
 
-1. Download the [Windows installer](https://github.com/ovallsn/Valls-Simply-Video-for-AI/releases/download/v0.31.10/VallsSimplifyVideoAI-0.31.10-Setup-x64.exe) for 64-bit Windows 10 or 11. The installer is unsigned, so Windows may display a warning.
+1. Download the [Windows installer](https://github.com/ovallsn/Valls-Simply-Video-for-AI/releases/download/v0.32.0/VallsSimplifyVideoAI-0.32.0-Setup-x64.exe) for 64-bit Windows 10 or 11. The installer is unsigned, so Windows may display a warning.
 2. Open **Valls Simplify Video AI** from the Start menu. Drag in a local video or paste a public TikTok, YouTube, Instagram or Facebook link.
 3. Choose an AI task such as **Explain the steps**. Turn off **Save when done** if you want to review the images first. Click **Analyze video**.
-4. Scrub the timeline in **Review**. Add or remove frames and click **Save ZIP**. Share the ZIP next to the output folder with your assistant and say “Read 00_BRIEF.md, inspect the numbered images and carry out the goal.” If it cannot open ZIP files, attach `00_BRIEF.md` and the JPGs instead.
+4. In **Review**, use **Review uncertainties** when it appears. Compare the marked text or description with the frame. Confirm a correction to refresh the saved ZIP.
+5. Click **Copy message** and paste the request into your assistant. Attach the ZIP next to the output folder. If the assistant cannot open ZIP files, attach `00_BRIEF.md` and the JPGs in `01_IMAGES/`.
+
+To reuse a compact export, choose **Open analysis** on the initial screen and select the folder containing the brief and images. Choose a new goal and click **Save ZIP**. The app creates a separate copy with the same images, even if the video is no longer available. A web design brief omits speech. Only evidence already in the selected brief can be reused.
 
 <details>
 <summary>See the preparation and settings screens</summary>
@@ -38,7 +41,7 @@ Pick the video, edit the request for your AI assistant and choose where to save 
 
 ### Settings
 
-Choose scene sampling, web design, a fixed interval or every frame. Set the image limit and the languages for text recognition and speech.
+Choose scene sampling, web design, a fixed interval or every frame. Automatic sampling can include a pair of frames on either side of a small screen change. An exact image count takes precedence. Set the image limit and the languages for text recognition and speech.
 
 ![Settings for a two-second interval, English OCR, a twenty-image limit and the Check for updates button.](docs/images/settings.png)
 
@@ -46,7 +49,7 @@ Choose scene sampling, web design, a fixed interval or every frame. Set the imag
 
 ## Updates
 
-Version 0.31.10 checks GitHub at startup and every four hours. When a new release is available, choose **Update now** or **Later**. You can also use **Settings → Check for updates**. Choose **Update to…** to see the download size and confirm. The dialog shows download progress and an estimated time remaining. The app verifies the SHA-256 digest, closes and restarts. Code-only releases use a smaller package when installed dependencies match. A release with new dependencies may require the full package, downloaded inside the app. If you use 0.31.0 or 0.31.1, update with the full 0.31.10 installer once to replace the old updater.
+Version 0.32.0 checks GitHub at startup and every four hours. When a new release is available, choose **Update now** or **Later**. You can also use **Settings → Check for updates**. Choose **Update to…** to see the download size and confirm. The dialog shows download progress and an estimated time remaining. The app verifies the SHA-256 digest, closes and restarts. Code-only releases use a smaller package when installed dependencies match. A release with new dependencies may require the full package, downloaded inside the app. If you use 0.31.0 or 0.31.1, update with the full 0.32.0 installer once to replace the old updater.
 
 ## What is in the ZIP?
 

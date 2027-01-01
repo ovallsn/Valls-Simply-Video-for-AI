@@ -13,6 +13,8 @@ from pathlib import Path
 from threading import Event, Lock
 from typing import Callable
 
+from PIL import Image, ImageChops
+
 from .runtime import runtime_dir
 
 
@@ -72,6 +74,7 @@ class Runner:
         self, args: list[str], *, cwd: Path | None = None,
         line: Callable[[str], None] | None = None, tree: bool = False,
         timeout: float | None = None, input_text: str | None = None,
+        block_size: int = 0, block: Callable[[bytes], None] | None = None,
     ) -> str:
         with tempfile.TemporaryFile() as errors:
             with self.lock:
@@ -80,11 +83,21 @@ class Runner:
                 self.process = process = subprocess.Popen(
                     args, cwd=cwd, stdin=subprocess.PIPE if input_text is not None else subprocess.DEVNULL,
                     stdout=subprocess.PIPE,
-                    stderr=errors, text=True, encoding="utf-8", errors="replace",
+                    stderr=errors, text=not block, encoding=None if block else "utf-8", errors=None if block else "replace",
                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                 )
             try:
-                if line is None:
+                if block:
+                    output = ""
+                    assert process.stdout is not None
+                    with process.stdout:
+                        while data := process.stdout.read(block_size):
+                            self.check()
+                            if len(data) != block_size:
+                                raise AnalysisError("Fotograma incompleto durante el análisis.")
+                            block(data)
+                    process.wait()
+                elif line is None:
                     try:
                         output, _ = process.communicate(input=input_text, timeout=timeout)
                     except subprocess.TimeoutExpired as error:
@@ -212,8 +225,41 @@ TIMING = re.compile(r"^frame:\s*(\d+)\s+pts:\s*(-?\d+)\s+pts_time:")
 CUT = "lavfi.scd.score="
 
 
+class ScreenChanges:
+    """Find a localized jump between stable frames, independently of the sampling grid."""
+
+    def __init__(self, size: tuple[int, int]):
+        self.size = size
+        self.previous = None
+        self.index = 0
+        self.pending = None
+        self.changes: list[tuple[int, int, int]] = []
+        self.stable = True
+
+    def read(self, data: bytes):
+        image = Image.frombytes("L", self.size, data)
+        index = self.index
+        self.index += 1
+        if self.previous is None:
+            self.previous = image
+            return
+        diff = ImageChops.difference(image, self.previous)
+        self.previous = image
+        mask = diff.point([0] * 26 + [255] * 230)
+        count = mask.histogram()[255]
+        peak = mask.resize((12, 12), Image.Resampling.BOX).getextrema()[1]
+        stable = count < 10 or peak < 18
+        if self.pending and stable:
+            self.changes.append(self.pending)
+        self.pending = None
+        if self.stable and 12 <= count <= len(data) * .18 and peak >= 30:
+            self.pending = (index - 1, index, peak * count)
+        self.stable = stable
+
+
 def scan(
     video: Video, ffmpeg: str, runner: Runner, progress: Progress,
+    *, changes: list[tuple[int, int]] | None = None,
 ) -> tuple[list[float], list[int]]:
     times: list[float] = []
     cuts = [0]
@@ -233,10 +279,40 @@ def scan(
 
     # Normalize the filter timebase before reading integer PTS. No FPS filter is used.
     filters = "scale=320:320:force_original_aspect_ratio=decrease,setsar=1,settb=AVTB,scdet,metadata=mode=print:key=lavfi.scd.score:file=-:direct=1"
-    runner.run([
-        *ffmpeg_input(ffmpeg, video), "-map", f"0:{video.stream_index}", "-an", "-sn", "-dn",
-        "-vf", filters, "-fps_mode", "passthrough", "-f", "null", "-",
-    ], line=read)
+    args = [*ffmpeg_input(ffmpeg, video), "-map", f"0:{video.stream_index}", "-an", "-sn", "-dn"]
+    if changes is None:
+        runner.run([*args, "-vf", filters, "-fps_mode", "passthrough", "-f", "null", "-"], line=read)
+    else:
+        width, height = video.display_size
+        size = (72, 128) if height > width else (128, 72)
+        detector = ScreenChanges(size)
+        with tempfile.TemporaryDirectory() as working:
+            filters = filters.replace("file=-", "file=timing.txt")
+            filters += f",scale={size[0]}:{size[1]}:flags=area,format=gray"
+            runner.run([*args, "-vf", filters, "-fps_mode", "passthrough", "-c:v", "rawvideo",
+                        "-threads", "1", "-f", "rawvideo", "-"], cwd=Path(working),
+                       block_size=math.prod(size), block=detector.read)
+            with (Path(working) / "timing.txt").open(encoding="utf-8") as timing:
+                for line in timing:
+                    runner.check()
+                    read(line.rstrip())
+        if detector.pending:
+            detector.changes.append(detector.pending)
+        if len(times) != detector.index:
+            raise AnalysisError("El índice de fotogramas de FFmpeg es incoherente.")
+        boundaries = set(cuts)
+        # Keep the strongest change in each short burst, e.g. a button animation.
+        last = -1.0
+        best = 0
+        for before, after, strength in detector.changes:
+            if after in boundaries:
+                continue
+            if times[after] - last >= .3:
+                changes.append((before, after))
+                last, best = times[after], strength
+            elif strength > best:
+                changes[-1] = (before, after)
+                best = strength
     if not times:
         raise AnalysisError("No se pudieron leer fotogramas del vídeo.")
     if any(first > second for first, second in zip(times, times[1:])):

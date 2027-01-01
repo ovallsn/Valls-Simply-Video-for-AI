@@ -276,6 +276,56 @@ class VideoPipelineTest(unittest.TestCase):
         draft.excluded_frames.add(12)
         self.assertEqual([frame.index for frame in select_captures(draft, self.runner)], [0, 24])
 
+    def test_short_screen_change_between_samples(self):
+        clip = self.output / "assembly.mp4"
+        # A mounting indicator appears briefly while the rest of the picture stays still.
+        subprocess.run([self.ffmpeg, "-v", "error", "-f", "lavfi", "-i", "color=gray:s=640x360:r=20:d=3",
+                        "-vf", "drawbox=x=280:y=120:w=48:h=34:color=white:t=fill:enable='between(t,0.6,1.3)'",
+                        "-c:v", "mpeg4", str(clip)], check=True)
+        video = probe(clip, self.ffprobe, self.runner)
+        draft = analyze(video, Options(mode="fixed", interval=2, ocr=False, transcript=False),
+                        self.output, self.ffmpeg, self.runner, silent)
+        self.assertEqual(len(draft.scenes), 1)
+        self.assertIn((11, 12), draft.changes)
+        selected = select_captures(draft, self.runner)
+        self.assertTrue({11, 12}.issubset({frame.index for frame in selected}))
+        self.assertLessEqual(len(selected), MAX_CAPTURES)
+        exact = analyze(video, Options(mode="fixed", sample_count=2, ocr=False, transcript=False),
+                        self.output, self.ffmpeg, self.runner, silent)
+        self.assertEqual(len(exact.frames), 2)
+
+    def test_review_and_reuse_without_video(self):
+        from studio.analysis import SceneSummary, model_disagreements
+        from studio.handoff import reopen_package, copy_message
+        draft = analyze(self.video, Options(mode="fixed", interval=1, ocr=False, transcript=False),
+                        self.output, self.ffmpeg, self.runner, silent)
+        frame = draft.frames[0]
+        frame.ocr = "12,35 €"
+        frame.text_lines = [TextLine(frame.ocr, (.1, .2, .15, .02), 91)]
+        draft.summaries = [SceneSummary(1, (frame.index,), "The price is 12,85 €")]
+        model_disagreements(draft)
+        self.assertTrue(frame.needs_review)
+        folder = prepare_handoff(draft, self.output, self.runner, silent, BriefRequest("explain", "Old goal"))
+        self.assertIn("[?]", (folder / "00_BRIEF.md").read_text("utf8"))
+        self.assertEqual(draft.saved_indices, frozenset(f.index for f in select_captures(draft, self.runner)))
+        frame.correct_text("12,85 €")
+        self.assertEqual(frame.ocr, "12,85 €")
+        request = BriefRequest("web", "New goal", language="en")
+        reused = reopen_package(folder, self.output, request, self.runner, silent)
+        self.assertNotEqual(folder, reused)
+        self.assertIn("New goal", copy_message(request))
+        brief = (reused / "00_BRIEF.md").read_text("utf8")
+        self.assertIn("New goal", brief)
+        self.assertNotIn("Old goal", brief)
+        self.assertIn("12,35", brief)
+        with ZipFile(folder.with_suffix(".zip")) as original, ZipFile(reused.with_suffix(".zip")) as new:
+            self.assertEqual(original.namelist(), new.namelist())
+            for name in new.namelist()[1:]:
+                self.assertEqual(original.read(name), new.read(name))
+        (folder / IMAGES / "extra.jpg").touch()
+        with self.assertRaises(AnalysisError):
+            reopen_package(folder, self.output, request, self.runner, silent)
+
     def test_conflicting_decimal_readings_are_flagged(self):
         draft = analyze(self.video, Options(mode="fixed", interval=0.5, ocr=False, transcript=False),
                         self.output, self.ffmpeg, self.runner, silent)
